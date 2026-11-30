@@ -139,7 +139,8 @@
 
                     <div class="formulario-input">
                         <label for="correo">Correo electrónico</label>
-                        <input type="email" id="correo" name="correo" placeholder="Ej: mariana@hotmail.com"
+                        <!-- Formspree busca el remitente en «email». El autocompletado usa el id «correo». -->
+                        <input type="email" id="correo" name="email" placeholder="Ej: mariana@hotmail.com"
                             autocomplete="email" aria-describedby="error-correo">
                         <span class="mensaje-error" id="error-correo"></span>
                     </div>
