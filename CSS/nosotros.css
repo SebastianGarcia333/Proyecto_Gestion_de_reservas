@@ -99,6 +99,8 @@
     grid-template-columns: 56px minmax(0, 1fr);
     gap: 0.25rem 1.1rem;
     align-items: start;
+    /* Sin esto, la fila del título crece en las tarjetas con menos texto y las descripciones quedan desalineadas */
+    align-content: start;
 }
 
 .valor img {
