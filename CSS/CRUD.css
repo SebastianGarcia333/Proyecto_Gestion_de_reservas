@@ -162,18 +162,6 @@
     overflow: hidden;
 }
 
-.subida-vista img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.subida input[type="file"] {
-    padding: 0.5rem;
-    font-size: 0.85rem;
-    cursor: pointer;
-}
-
 .subida input[type="file"]::file-selector-button {
     margin-right: 0.75rem;
     padding: 0.4rem 0.8rem;

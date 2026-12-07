@@ -1,9 +1,10 @@
-// Panel de administrador conectado al backend via fetch
-// Endpoints: GET/POST/PUT/DELETE /api/paquetes y /api/destinos (requiere rol Administrador).
+// Panel de administrador protegido por rol (solo Administrador verificado contra GET /api/cuenta)
+// Endpoints: GET/POST/PUT/DELETE /api/paquetes y /api/destinos.
 
 let paquetes = [];
 let mapaDestinos = new Map();
 let idPorEliminar = null;
+let accesoConfirmado = false;
 const campos = ["nombre", "pais", "ciudad", "categoria", "duracion", "cupos", "precio", "descripcion"];
 const modalEliminar = obtener("modalEliminar");
 const botonConfirmar = obtener("confirmarEliminar");
@@ -29,19 +30,59 @@ function textoSeguro(valor) {
         .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-function esAdminAutenticado() {
-    const sesion = typeof window.leerSesion === "function" ? window.leerSesion() : null;
-    return Boolean(sesion?.token && sesion?.rol && sesion.rol.toLowerCase().includes("administrador"));
+function denegarAcceso(destino) {
+    accesoConfirmado = false;
+    const panel = obtener("panelAdmin");
+    if (panel) panel.hidden = true;
+    window.location.replace(destino);
 }
 
-function actualizarAvisoPermisos() {
-    const sesion = typeof window.leerSesion === "function" ? window.leerSesion() : null;
-    if (!sesion?.token) {
-        mostrarMensaje("Estás viendo el catálogo real desde la API. Inicia sesión como Administrador para crear, editar o eliminar.", false);
-    } else if (!esAdminAutenticado()) {
-        mostrarMensaje(`Sesión activa como ${sesion.rol}. Solo un Administrador puede crear, editar o eliminar destinos y paquetes.`, true);
-    } else {
-        mostrarMensaje(`Sesión de Administrador activa (${sesion.nombre}). Los cambios se guardan directamente en la base de datos.`, false);
+// Verifica el JWT y el rol directamente en el backend antes de mostrar el panel.
+async function verificarAccesoAdministrador() {
+    const token = typeof window.leerToken === "function" ? window.leerToken() : null;
+    if (!token) {
+        denegarAcceso("login_registro.html");
+        return false;
+    }
+
+    try {
+        const perfil = await window.pedirApi("/api/cuenta");
+        const esAdmin = Boolean(perfil?.rol && perfil.rol.toLowerCase() === "administrador");
+        if (!esAdmin) {
+            denegarAcceso("../index.html");
+            return false;
+        }
+
+        const sesionActual = window.leerSesion() || {};
+        const nombreCompleto = `${perfil.nombre || ""} ${perfil.apellido || ""}`.trim() || sesionActual.nombre;
+        window.guardarSesion({
+            ...sesionActual,
+            id: perfil.id,
+            nombre: nombreCompleto,
+            soloNombre: perfil.nombre,
+            apellido: perfil.apellido,
+            correo: perfil.email,
+            rol: perfil.rol
+        });
+
+        accesoConfirmado = true;
+        const avisoCarga = obtener("verificandoAcceso");
+        if (avisoCarga) avisoCarga.hidden = true;
+        const panel = obtener("panelAdmin");
+        if (panel) panel.hidden = false;
+        mostrarMensaje(`Sesión de Administrador activa (${nombreCompleto}).`);
+        return true;
+    } catch (error) {
+        if (error?.status === 401 || error?.status === 403 || !window.leerToken()) {
+            denegarAcceso("login_registro.html");
+        } else {
+            const texto = obtener("textoVerificando");
+            if (texto) {
+                texto.textContent = (error?.message || "No se pudo verificar tu cuenta.") +
+                    " Recarga la página en unos segundos.";
+            }
+        }
+        return false;
     }
 }
 
@@ -183,7 +224,7 @@ function dibujarTabla() {
         obtener("cuerpoTabla").classList.add("con-iconos");
     }
     obtener("vacio").hidden = cantidad > 0;
-    obtener("resumen").textContent = `${paquetes.length} paquetes activos cargados desde la base de datos.`;
+    obtener("resumen").textContent = `${paquetes.length} paquetes activos en el catálogo.`;
 }
 
 function reiniciarFormulario() {
@@ -205,12 +246,7 @@ function reiniciarFormulario() {
 
 async function guardar(evento) {
     evento.preventDefault();
-    if (!validar()) return;
-
-    if (!window.leerToken()) {
-        mostrarMensaje("Debes iniciar sesión como Administrador para guardar cambios en la base de datos.", true);
-        return;
-    }
+    if (!accesoConfirmado || !validar()) return;
 
     const paqueteId = obtener("idEditando").value.trim();
     const destinoIdActual = obtener("destinoIdEditando").value.trim();
@@ -257,7 +293,7 @@ async function guardar(evento) {
                 }
             });
 
-            mostrarMensaje("Destino y paquete creados en la base de datos. Ya están visibles en el catálogo.");
+            mostrarMensaje("Destino y paquete creados. Ya están visibles en el catálogo.");
         } else {
             const destinoId = Number(destinoIdActual);
             if (destinoId) {
@@ -277,12 +313,16 @@ async function guardar(evento) {
                     cuposDisponibles: cupos
                 }
             });
-            mostrarMensaje("Cambios guardados en la base de datos.");
+            mostrarMensaje("Cambios guardados correctamente.");
         }
 
         reiniciarFormulario();
         await cargarDesdeApi();
     } catch (error) {
+        if (error?.status === 401) {
+            denegarAcceso("login_registro.html");
+            return;
+        }
         mostrarMensaje(error?.message || "No se pudo guardar en el servidor.", true);
     } finally {
         botonGuardar.disabled = false;
@@ -334,27 +374,26 @@ function eliminar(id) {
     const destino = buscarPorId(id);
     if (!destino) return;
     idPorEliminar = id;
-    obtener("eliminarTexto").textContent = `Se eliminará el paquete «${destino.nombre}» de la base de datos. Esta acción no se puede deshacer.`;
+    obtener("eliminarTexto").textContent = `Se eliminará el paquete «${destino.nombre}». Esta acción no se puede deshacer.`;
     bootstrap.Modal.getOrCreateInstance(modalEliminar).show();
 }
 
 async function confirmarEliminacion() {
     const id = idPorEliminar;
-    if (!id) return;
+    if (!id || !accesoConfirmado) return;
     idPorEliminar = null;
     bootstrap.Modal.getInstance(modalEliminar).hide();
-
-    if (!window.leerToken()) {
-        mostrarMensaje("Debes iniciar sesión como Administrador para eliminar paquetes.", true);
-        return;
-    }
 
     try {
         await window.pedirApi(`/api/paquetes/${Number(id)}`, { metodo: "DELETE" });
         if (obtener("idEditando").value === String(id)) reiniciarFormulario();
         await cargarDesdeApi();
-        mostrarMensaje("Paquete eliminado de la base de datos.");
+        mostrarMensaje("Paquete eliminado correctamente.");
     } catch (error) {
+        if (error?.status === 401) {
+            denegarAcceso("login_registro.html");
+            return;
+        }
         mostrarMensaje(error?.message || "No se pudo eliminar el paquete.", true);
     }
 }
@@ -372,7 +411,19 @@ obtener("imagenUrl").addEventListener("input", (evento) => {
     obtener("error-imagen").textContent = "";
     obtener("vistaImagen").style.backgroundImage = /^https?:\/\/\S+$/i.test(url) ? `url('${url}')` : "";
 });
-document.addEventListener("cambioDeSesion", actualizarAvisoPermisos);
 
-actualizarAvisoPermisos();
-cargarDesdeApi();
+// Si el administrador cierra sesion estando dentro del panel, se retira el acceso al instante.
+document.addEventListener("cambioDeSesion", () => {
+    if (!accesoConfirmado) return;
+    const sesion = window.leerSesion();
+    if (!sesion?.token) {
+        denegarAcceso("login_registro.html");
+    } else if (!sesion.rol || sesion.rol.toLowerCase() !== "administrador") {
+        denegarAcceso("../index.html");
+    }
+});
+
+(async () => {
+    const autorizado = await verificarAccesoAdministrador();
+    if (autorizado) await cargarDesdeApi();
+})();

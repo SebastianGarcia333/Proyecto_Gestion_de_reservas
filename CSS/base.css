@@ -598,7 +598,15 @@ svg.lucide {
     border-bottom: 1px solid #cec8bc;
     overflow-wrap: anywhere;
 }
-.cerrar-sesion {
+.rol-cuenta {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--texto-suave);
+}
+.cerrar-sesion,
+.enlace-admin-cuenta {
     display: flex;
     gap: 12px;
     align-items: center;
@@ -609,19 +617,10 @@ svg.lucide {
     border-radius: 6px;
     background: transparent;
     color: inherit;
-}
-.cerrar-sesion:is(:hover, :focus-visible) { background: #efe9dd; }
-.enlace-admin-cuenta {
-    display: block;
-    padding: 8px;
-    margin-bottom: 4px;
-    border-bottom: 1px solid #d9d4c9;
-    border-radius: 6px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--azul-petroleo);
+    font: inherit;
     text-decoration: none;
 }
+.cerrar-sesion:is(:hover, :focus-visible),
 .enlace-admin-cuenta:is(:hover, :focus-visible) { background: #efe9dd; }
 @media (max-width: 640px) {
     .custom-header .envoltura { position: relative; }

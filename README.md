@@ -9,7 +9,7 @@
 
 ## Deploy
 - **Sitio web (GitHub Pages):** https://sebastiangarcia333.github.io/Proyecto_Gestion_de_reservas/
-- **Panel Administrador (CRUD):** https://sebastiangarcia333.github.io/Proyecto_Gestion_de_reservas/HTML/CRUD.html
+- **Panel Administrador (CRUD):** https://sebastiangarcia333.github.io/Proyecto_Gestion_de_reservas/HTML/CRUD.html *(requiere iniciar sesión con rol `Administrador`)*
 - **Backend API (Render):** https://pasion-viajera-backend.onrender.com
 - **Documentación Swagger:** https://pasion-viajera-backend.onrender.com/swagger-ui.html
 - **Repositorio Backend:** https://github.com/Jonathan-DLC/pasion-viajera-backend
