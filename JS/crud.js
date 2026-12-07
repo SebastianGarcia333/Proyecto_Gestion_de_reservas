@@ -1,14 +1,10 @@
-// Panel de administrador: crear, leer, actualizar y eliminar destinos.
+// Panel de administrador conectado al backend via fetch
+// Endpoints: GET/POST/PUT/DELETE /api/paquetes y /api/destinos (requiere rol Administrador).
 
-// Aquí solo van los destinos nuevos. Las cinco cards del HTML no se modifican.
-let destinos = [];
-const claveDestinos = "pasionViajera.destinos";
-
-let contadorId = 504;
-let imagenActual = "";
-let lectorImagen = null;
-let idPorEliminar = "";
-const campos = ["nombre", "categoria", "duracion", "precio", "descripcion"];
+let paquetes = [];
+let mapaDestinos = new Map();
+let idPorEliminar = null;
+const campos = ["nombre", "pais", "ciudad", "categoria", "duracion", "cupos", "precio", "descripcion"];
 const modalEliminar = obtener("modalEliminar");
 const botonConfirmar = obtener("confirmarEliminar");
 
@@ -17,126 +13,161 @@ function obtener(id) {
 }
 
 function formatoPrecio(numero) {
-    return "$ " + numero.toLocaleString("es-CO");
+    return "$ " + Number(numero || 0).toLocaleString("es-CO");
 }
 
 function mostrarMensaje(texto, esError = false) {
-    obtener("mensajeGuardado").textContent = texto;
-    obtener("mensajeGuardado").dataset.error = String(esError);
-    obtener("mensajeGuardado").setAttribute("role", esError ? "alert" : "status");
+    const el = obtener("mensajeGuardado");
+    if (!el) return;
+    el.textContent = texto;
+    el.dataset.error = String(esError);
+    el.setAttribute("role", esError ? "alert" : "status");
 }
 
-// JSON.parse convierte el texto guardado en un arreglo de JavaScript.
-function cargarDestinos() {
-    try {
-        let texto = localStorage.getItem(claveDestinos);
-        let guardados = texto === null ? [] : JSON.parse(texto);
-        if (!Array.isArray(guardados)) throw new Error("Datos inválidos");
-        let ids = new Set();
-        for (let d of guardados) {
-            if (!d || typeof d.id !== "string" || !/^D\d{1,12}$/.test(d.id) || ids.has(d.id) ||
-                typeof d.nombre !== "string" || typeof d.descripcion !== "string" ||
-                !["Playa", "Ciudad", "Montaña", "Naturaleza", "Cultura"].includes(d.categoria) ||
-                !Number.isInteger(d.duracion) || d.duracion <= 0 ||
-                !Number.isFinite(d.precio) || d.precio <= 0 ||
-                typeof d.imagen !== "string" ||
-                (d.imagen !== "" && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(d.imagen))) {
-                throw new Error("Datos inválidos");
-            }
-            ids.add(d.id);
-        }
-        destinos = guardados;
-        contadorId = 504;
-        for (let d of destinos) {
-            contadorId = Math.max(contadorId, Number(d.id.slice(1)) + 1);
-        }
-        return true;
-    } catch {
-        mostrarMensaje("No se pudieron leer los destinos guardados. Revisa el almacenamiento del navegador; los datos no se han reemplazado.", true);
-        return false;
-    }
-}
-
-// JSON.stringify convierte el arreglo en texto para poder guardarlo.
-function guardarDestinos(nuevosDestinos) {
-    try {
-        localStorage.setItem(claveDestinos, JSON.stringify(nuevosDestinos));
-        destinos = nuevosDestinos;
-        actualizar();
-        return true;
-    } catch {
-        mostrarMensaje("No se pudo guardar. El almacenamiento puede estar bloqueado o lleno. Prueba con una imagen más pequeña.", true);
-        return false;
-    }
-}
-
-// La tabla usa innerHTML: escapar los textos evita que se interpreten como etiquetas.
 function textoSeguro(valor) {
-    return String(valor).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    return String(valor ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-function buscarPorId(id) {
-    for (let i = 0; i < destinos.length; i++) {
-        if (destinos[i].id === id) return destinos[i];
+function esAdminAutenticado() {
+    const sesion = typeof window.leerSesion === "function" ? window.leerSesion() : null;
+    return Boolean(sesion?.token && sesion?.rol && sesion.rol.toLowerCase().includes("administrador"));
+}
+
+function actualizarAvisoPermisos() {
+    const sesion = typeof window.leerSesion === "function" ? window.leerSesion() : null;
+    if (!sesion?.token) {
+        mostrarMensaje("Estás viendo el catálogo real desde la API. Inicia sesión como Administrador para crear, editar o eliminar.", false);
+    } else if (!esAdminAutenticado()) {
+        mostrarMensaje(`Sesión activa como ${sesion.rol}. Solo un Administrador puede crear, editar o eliminar destinos y paquetes.`, true);
+    } else {
+        mostrarMensaje(`Sesión de Administrador activa (${sesion.nombre}). Los cambios se guardan directamente en la base de datos.`, false);
     }
 }
 
-// Revisa cada campo y muestra el error debajo si está mal
+function normalizarItem(paquete) {
+    const destino = mapaDestinos.get(paquete.destinoId);
+    const categoria = window.extraerCategoria(destino?.descripcion);
+    return {
+        id: paquete.id,
+        destinoId: paquete.destinoId,
+        nombre: paquete.titulo,
+        ciudad: destino?.ciudad || paquete.nombreDestino || "",
+        pais: destino?.pais || "",
+        categoria,
+        duracion: Number(paquete.duracionDias) || 1,
+        cupos: Number(paquete.cuposDisponibles) || 0,
+        precio: Number(paquete.precioPorPersona) || 0,
+        descripcion: paquete.descripcion || "",
+        imagen: paquete.imagenUrl || destino?.imagenUrl || ""
+    };
+}
+
+function buscarPorId(id) {
+    return paquetes.find((item) => item.id === Number(id));
+}
+
+async function cargarDesdeApi() {
+    obtener("resumen").textContent = "Cargando paquetes desde el servidor...";
+    try {
+        const [listaPaquetes, listaDestinos] = await Promise.all([
+            window.pedirApi("/api/paquetes", { conAuth: false }),
+            window.pedirApi("/api/destinos", { conAuth: false }).catch(() => [])
+        ]);
+
+        mapaDestinos = new Map();
+        if (Array.isArray(listaDestinos)) {
+            for (const d of listaDestinos) mapaDestinos.set(d.id, d);
+        }
+
+        paquetes = Array.isArray(listaPaquetes) ? listaPaquetes.map(normalizarItem) : [];
+        dibujarTabla();
+        return true;
+    } catch (error) {
+        mostrarMensaje(error?.message || "No se pudo cargar el catálogo desde la API.", true);
+        obtener("resumen").textContent = "Sin conexión con la API.";
+        return false;
+    }
+}
+
 function validar() {
     let todoBien = true;
 
-    for (let i = 0; i < campos.length; i++) {
-        let id = campos[i];
-        let valor = obtener(id).value.trim();
+    for (const id of campos) {
+        const campo = obtener(id);
+        if (!campo) continue;
+        const valor = campo.value.trim();
         let mensaje = "";
 
         if (valor === "") {
             mensaje = "Completa este campo.";
-        } else if ((id === "duracion" || id === "precio") && (!Number.isFinite(Number(valor)) || Number(valor) <= 0)) {
-            mensaje = "Escribe un número mayor que cero.";
-        } else if (id === "duracion" && !Number.isInteger(Number(valor))) {
-            mensaje = "La duración debe ser un número entero de días.";
+        } else if (id === "precio" && (!Number.isFinite(Number(valor)) || Number(valor) <= 0)) {
+            mensaje = "Escribe un precio mayor que cero.";
+        } else if (id === "duracion" && (!Number.isInteger(Number(valor)) || Number(valor) <= 0)) {
+            mensaje = "La duración debe ser un número entero mayor que cero.";
+        } else if (id === "cupos" && (!Number.isInteger(Number(valor)) || Number(valor) < 0)) {
+            mensaje = "Los cupos deben ser un número entero (0 o más).";
         }
 
-        obtener("error-" + id).textContent = mensaje;
+        const span = obtener("error-" + id);
+        if (span) span.textContent = mensaje;
         if (mensaje !== "") {
-            obtener(id).setAttribute("aria-invalid", "true");
+            campo.setAttribute("aria-invalid", "true");
             todoBien = false;
         } else {
-            obtener(id).removeAttribute("aria-invalid");
+            campo.removeAttribute("aria-invalid");
         }
     }
+
+    const campoImagen = obtener("imagenUrl");
+    if (campoImagen) {
+        const url = campoImagen.value.trim();
+        let errImg = "";
+        if (url !== "" && !/^https?:\/\/\S+$/i.test(url)) {
+            errImg = "Usa una URL válida que empiece con https:// o http://";
+        } else if (url.length > 255) {
+            errImg = "La URL de imagen no debe superar 255 caracteres.";
+        }
+        obtener("error-imagen").textContent = errImg;
+        if (errImg) {
+            campoImagen.setAttribute("aria-invalid", "true");
+            todoBien = false;
+        } else {
+            campoImagen.removeAttribute("aria-invalid");
+        }
+    }
+
     return todoBien;
 }
 
-// El nombre del destino va en aria-label para que el lector de pantalla diga qué fila se edita o elimina.
 function botonAccion(icono, accion, texto, d, funcion, claseExtra) {
     return '<button type="button" class="accion' + claseExtra + '" title="' + accion + '"' +
         ' aria-label="' + accion + ' ' + textoSeguro(d.nombre) + '"' +
-        ' onclick="' + funcion + '(\'' + d.id + '\')">' +
+        ' onclick="' + funcion + '(' + d.id + ')">' +
         '<i data-lucide="' + icono + '"></i><span class="accion-texto">' + texto + "</span></button>";
 }
 
-// Muestra la tabla (con buscador y filtro) y el resumen de arriba
 function dibujarTabla() {
-    let texto = obtener("buscar").value.trim().toLowerCase();
-    let categoria = obtener("filtroCategoria").value;
+    const texto = obtener("buscar").value.trim().toLowerCase();
+    const categoria = obtener("filtroCategoria").value;
     let filas = "";
     let cantidad = 0;
 
-    for (let i = 0; i < destinos.length; i++) {
-        let d = destinos[i];
-        let coincide = d.nombre.toLowerCase().includes(texto) || d.id.toLowerCase().includes(texto);
+    for (const d of paquetes) {
+        const coincide = d.nombre.toLowerCase().includes(texto) ||
+            d.ciudad.toLowerCase().includes(texto) ||
+            String(d.id).includes(texto);
 
         if (coincide && (categoria === "" || d.categoria === categoria)) {
             cantidad++;
+            const fondo = d.imagen ? `background-image:url('${textoSeguro(d.imagen)}')` : "";
             filas += "<tr>" +
-                '<td class="celda-id">' + d.id + "</td>" +
+                '<td class="celda-id">#' + d.id + "</td>" +
                 '<td><div class="celda-destino">' +
-                '<div class="miniatura" style="background-image:url(' + d.imagen + ')"></div>' +
+                '<div class="miniatura" style="' + fondo + '"></div>' +
                 '<div><p class="destino-nombre">' + textoSeguro(d.nombre) + "</p>" +
-                '<p class="destino-meta">' + textoSeguro(d.categoria) + " · " + d.duracion + " días</p></div></div></td>" +
+                '<p class="destino-meta">' + textoSeguro(d.categoria) + " · " + textoSeguro(d.ciudad) +
+                " · " + d.duracion + " días · " + d.cupos + " cupos</p></div></div></td>" +
                 '<td class="celda-precio">' + formatoPrecio(d.precio) + "</td>" +
                 '<td><div class="celda-acciones">' +
                 botonAccion("eye", "Ver detalle", "Ver", d, "verDetalle", "") +
@@ -147,106 +178,151 @@ function dibujarTabla() {
     }
 
     obtener("cuerpoTabla").innerHTML = filas;
-    // Si el CDN de Lucide no cargó, los botones conservan su texto visible.
     if (window.lucide) {
         lucide.createIcons({ root: obtener("cuerpoTabla") });
         obtener("cuerpoTabla").classList.add("con-iconos");
     }
     obtener("vacio").hidden = cantidad > 0;
-    obtener("resumen").textContent = destinos.length + " destinos creados en este navegador.";
-}
-
-// Actualiza la tabla después de cargar o guardar.
-function actualizar() {
-    dibujarTabla();
-}
-
-function cancelarLecturaImagen() {
-    if (lectorImagen && lectorImagen.readyState === FileReader.LOADING) lectorImagen.abort();
-    obtener("botonGuardar").disabled = false;
+    obtener("resumen").textContent = `${paquetes.length} paquetes activos cargados desde la base de datos.`;
 }
 
 function reiniciarFormulario() {
-    cancelarLecturaImagen();
     obtener("formDestino").reset();
     obtener("idEditando").value = "";
-    imagenActual = "";
-    obtener("tituloForm").textContent = "Nuevo destino";
+    obtener("destinoIdEditando").value = "";
+    obtener("tituloForm").textContent = "Nuevo destino y paquete";
     obtener("botonGuardar").textContent = "Guardar destino";
     obtener("botonCancelar").hidden = true;
     obtener("formDestino").classList.remove("editando");
     obtener("vistaImagen").style.backgroundImage = "";
-    for (let id of [...campos, "imagen"]) {
-        obtener("error-" + id).textContent = "";
-        obtener(id).removeAttribute("aria-invalid");
+    for (const id of [...campos, "imagenUrl"]) {
+        const campo = obtener(id);
+        if (campo) campo.removeAttribute("aria-invalid");
+        const err = obtener("error-" + (id === "imagenUrl" ? "imagen" : id));
+        if (err) err.textContent = "";
     }
 }
 
-// Crea un destino nuevo o actualiza uno
-function guardar(evento) {
+async function guardar(evento) {
     evento.preventDefault();
-    if (validar() === false) return;
-    if (lectorImagen && lectorImagen.readyState === FileReader.LOADING) return;
-    // Recupera los cambios de otra pestaña antes de guardar.
-    if (!cargarDestinos()) return;
+    if (!validar()) return;
 
-    let datos = {
-        id: obtener("idEditando").value,
-        nombre: obtener("nombre").value.trim(),
-        categoria: obtener("categoria").value,
-        duracion: Number(obtener("duracion").value),
-        precio: Number(obtener("precio").value),
-        descripcion: obtener("descripcion").value.trim(),
-        imagen: imagenActual
-    };
-
-    let nuevosDestinos = destinos.slice();
-    if (datos.id === "") {
-        datos.id = "D" + contadorId;
-        contadorId++;
-        nuevosDestinos.push(datos);
-    } else {
-        if (!buscarPorId(datos.id)) {
-            mostrarMensaje("El destino fue eliminado en otra pestaña. Cancela la edición para crear uno nuevo.", true);
-            return;
-        }
-        for (let i = 0; i < nuevosDestinos.length; i++) {
-            if (nuevosDestinos[i].id === datos.id) nuevosDestinos[i] = datos;
-        }
+    if (!window.leerToken()) {
+        mostrarMensaje("Debes iniciar sesión como Administrador para guardar cambios en la base de datos.", true);
+        return;
     }
 
-    if (!guardarDestinos(nuevosDestinos)) return;
-    reiniciarFormulario();
-    mostrarMensaje("Destino guardado. Ya puedes verlo en el catálogo.");
+    const paqueteId = obtener("idEditando").value.trim();
+    const destinoIdActual = obtener("destinoIdEditando").value.trim();
+    const nombre = obtener("nombre").value.trim();
+    const pais = obtener("pais").value.trim();
+    const ciudad = obtener("ciudad").value.trim();
+    const categoria = obtener("categoria").value;
+    const duracion = Number(obtener("duracion").value);
+    const cupos = Number(obtener("cupos").value);
+    const precio = Number(obtener("precio").value);
+    const descripcion = obtener("descripcion").value.trim();
+    const imagenUrl = obtener("imagenUrl").value.trim();
+
+    const botonGuardar = obtener("botonGuardar");
+    const textoOriginal = botonGuardar.textContent;
+    botonGuardar.disabled = true;
+    botonGuardar.textContent = "Guardando...";
+
+    const destinoPayload = {
+        nombre,
+        pais,
+        ciudad,
+        descripcion: `${categoria} · ${descripcion}`,
+        imagenUrl: imagenUrl || null,
+        activo: true
+    };
+
+    try {
+        if (paqueteId === "") {
+            const destinoCreado = await window.pedirApi("/api/destinos", {
+                metodo: "POST",
+                cuerpo: destinoPayload
+            });
+
+            await window.pedirApi("/api/paquetes", {
+                metodo: "POST",
+                cuerpo: {
+                    destinoId: destinoCreado.id,
+                    titulo: nombre,
+                    descripcion,
+                    precioPorPersona: precio,
+                    duracionDias: duracion,
+                    cuposDisponibles: cupos
+                }
+            });
+
+            mostrarMensaje("Destino y paquete creados en la base de datos. Ya están visibles en el catálogo.");
+        } else {
+            const destinoId = Number(destinoIdActual);
+            if (destinoId) {
+                await window.pedirApi(`/api/destinos/${destinoId}`, {
+                    metodo: "PUT",
+                    cuerpo: destinoPayload
+                });
+            }
+            await window.pedirApi(`/api/paquetes/${Number(paqueteId)}`, {
+                metodo: "PUT",
+                cuerpo: {
+                    destinoId,
+                    titulo: nombre,
+                    descripcion,
+                    precioPorPersona: precio,
+                    duracionDias: duracion,
+                    cuposDisponibles: cupos
+                }
+            });
+            mostrarMensaje("Cambios guardados en la base de datos.");
+        }
+
+        reiniciarFormulario();
+        await cargarDesdeApi();
+    } catch (error) {
+        mostrarMensaje(error?.message || "No se pudo guardar en el servidor.", true);
+    } finally {
+        botonGuardar.disabled = false;
+        botonGuardar.textContent = textoOriginal;
+    }
 }
 
 function editar(id) {
-    let d = buscarPorId(id);
+    const d = buscarPorId(id);
     if (!d) return;
     reiniciarFormulario();
-    for (let i = 0; i < campos.length; i++) {
-        obtener(campos[i]).value = d[campos[i]];
-    }
-    obtener("idEditando").value = d.id;
-    imagenActual = d.imagen;
+    obtener("idEditando").value = String(d.id);
+    obtener("destinoIdEditando").value = String(d.destinoId);
+    obtener("nombre").value = d.nombre;
+    obtener("pais").value = d.pais;
+    obtener("ciudad").value = d.ciudad;
+    obtener("categoria").value = d.categoria;
+    obtener("duracion").value = String(d.duracion);
+    obtener("cupos").value = String(d.cupos);
+    obtener("precio").value = String(d.precio);
+    obtener("descripcion").value = d.descripcion;
+    obtener("imagenUrl").value = d.imagen;
+    obtener("vistaImagen").style.backgroundImage = d.imagen ? `url('${d.imagen}')` : "";
     obtener("tituloForm").textContent = "Editar " + d.nombre;
     obtener("botonGuardar").textContent = "Guardar cambios";
     obtener("botonCancelar").hidden = false;
     obtener("formDestino").classList.add("editando");
     obtener("nombre").focus();
-    obtener("vistaImagen").style.backgroundImage = d.imagen ? "url(" + d.imagen + ")" : "";
 }
 
-
 function verDetalle(id) {
-    let d = buscarPorId(id);
+    const d = buscarPorId(id);
     if (!d) return;
     obtener("detalleTitulo").textContent = d.nombre;
-    obtener("detalleMeta").textContent = d.categoria + " · " + d.duracion + " días · desde " + formatoPrecio(d.precio);
+    obtener("detalleMeta").textContent =
+        `${d.categoria} · ${d.ciudad}, ${d.pais} · ${d.duracion} días · ${d.cupos} cupos · desde ${formatoPrecio(d.precio)}`;
     obtener("detalleDescripcion").textContent = d.descripcion;
-    let foto = obtener("detalleFoto");
+    const foto = obtener("detalleFoto");
     if (d.imagen !== "") {
-        foto.style.backgroundImage = "url(" + d.imagen + ")";
+        foto.style.backgroundImage = `url('${d.imagen}')`;
         foto.hidden = false;
     } else {
         foto.hidden = true;
@@ -255,73 +331,48 @@ function verDetalle(id) {
 }
 
 function eliminar(id) {
-    let destino = buscarPorId(id);
+    const destino = buscarPorId(id);
     if (!destino) return;
     idPorEliminar = id;
-    obtener("eliminarTexto").textContent = "Se quitará «" + destino.nombre + "» del catálogo. Esta acción no se puede deshacer.";
+    obtener("eliminarTexto").textContent = `Se eliminará el paquete «${destino.nombre}» de la base de datos. Esta acción no se puede deshacer.`;
     bootstrap.Modal.getOrCreateInstance(modalEliminar).show();
 }
 
-function confirmarEliminacion() {
-    let id = idPorEliminar;
+async function confirmarEliminacion() {
+    const id = idPorEliminar;
     if (!id) return;
-    idPorEliminar = "";
+    idPorEliminar = null;
     bootstrap.Modal.getInstance(modalEliminar).hide();
-    if (!cargarDestinos()) return;
-    let nuevosDestinos = destinos.filter((d) => d.id !== id);
-    if (!guardarDestinos(nuevosDestinos)) return;
-    if (obtener("idEditando").value === id) reiniciarFormulario();
-    mostrarMensaje("Destino eliminado. Las cinco cards originales siguen en el catálogo.");
+
+    if (!window.leerToken()) {
+        mostrarMensaje("Debes iniciar sesión como Administrador para eliminar paquetes.", true);
+        return;
+    }
+
+    try {
+        await window.pedirApi(`/api/paquetes/${Number(id)}`, { metodo: "DELETE" });
+        if (obtener("idEditando").value === String(id)) reiniciarFormulario();
+        await cargarDesdeApi();
+        mostrarMensaje("Paquete eliminado de la base de datos.");
+    } catch (error) {
+        mostrarMensaje(error?.message || "No se pudo eliminar el paquete.", true);
+    }
 }
 
-// Eventos
 botonConfirmar.addEventListener("click", confirmarEliminacion);
-modalEliminar.addEventListener("show.bs.modal", function () {
-    botonConfirmar.disabled = true;
-});
-modalEliminar.addEventListener("shown.bs.modal", function () {
-    botonConfirmar.disabled = false;
-});
-modalEliminar.addEventListener("hide.bs.modal", function () {
-    idPorEliminar = "";
-});
+modalEliminar.addEventListener("show.bs.modal", () => { botonConfirmar.disabled = true; });
+modalEliminar.addEventListener("shown.bs.modal", () => { botonConfirmar.disabled = false; });
+modalEliminar.addEventListener("hide.bs.modal", () => { idPorEliminar = null; });
 obtener("formDestino").addEventListener("submit", guardar);
 obtener("buscar").addEventListener("input", dibujarTabla);
 obtener("filtroCategoria").addEventListener("change", dibujarTabla);
 obtener("botonCancelar").addEventListener("click", reiniciarFormulario);
-obtener("imagen").addEventListener("change", function (evento) {
-    cancelarLecturaImagen();
-    let archivo = evento.target.files[0];
+obtener("imagenUrl").addEventListener("input", (evento) => {
+    const url = evento.target.value.trim();
     obtener("error-imagen").textContent = "";
-    if (!archivo) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(archivo.type) || archivo.size > 500 * 1024) {
-        obtener("error-imagen").textContent = "No se cambió la imagen. Usa JPG, PNG o WebP de hasta 500 KB.";
-        obtener("imagen").value = "";
-        return;
-    }
-    // FileReader guarda la imagen como texto; una URL temporal no sobreviviría a la recarga.
-    lectorImagen = new FileReader();
-    obtener("botonGuardar").disabled = true;
-    lectorImagen.onload = function () {
-        imagenActual = lectorImagen.result;
-        obtener("vistaImagen").style.backgroundImage = "url(" + imagenActual + ")";
-        obtener("botonGuardar").disabled = false;
-    };
-    lectorImagen.onerror = function () {
-        obtener("error-imagen").textContent = "No se cambió la imagen. No se pudo leer el archivo.";
-        obtener("botonGuardar").disabled = false;
-    };
-    lectorImagen.readAsDataURL(archivo);
+    obtener("vistaImagen").style.backgroundImage = /^https?:\/\/\S+$/i.test(url) ? `url('${url}')` : "";
 });
+document.addEventListener("cambioDeSesion", actualizarAvisoPermisos);
 
-window.addEventListener("storage", function (evento) {
-    if (evento.key === claveDestinos || evento.key === null) {
-        if (cargarDestinos()) actualizar();
-    }
-});
-window.addEventListener("pageshow", function (evento) {
-    if (evento.persisted && cargarDestinos()) actualizar();
-});
-
-cargarDestinos();
-actualizar();
+actualizarAvisoPermisos();
+cargarDesdeApi();

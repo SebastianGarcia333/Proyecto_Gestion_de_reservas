@@ -246,8 +246,92 @@
 }
 
 .reservas-vacio[hidden],
-.reservas-distribucion[hidden] {
+.reservas-distribucion[hidden],
+.reservas-confirmadas[hidden] {
     display: none;
+}
+
+.reserva-estado-api {
+    margin: 0.75rem 0 0;
+    font-size: 0.82rem;
+    color: var(--verde-azulado);
+}
+
+.reserva-estado-api[data-error="true"] {
+    color: #b42318;
+}
+
+.reserva-enlace-secundario {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    width: 100%;
+    margin-top: 0.75rem;
+    padding: 0.65rem 1rem;
+    border: 1px solid var(--linea);
+    border-radius: 8px;
+    font-size: 0.85rem;
+    text-decoration: none;
+}
+
+.reservas-confirmadas {
+    margin-top: 2.75rem;
+    padding: 1.5rem;
+    border: 1px solid var(--linea);
+    border-radius: 12px;
+    background-color: var(--papel);
+}
+
+.reservas-confirmadas h2 {
+    font-size: 1.45rem;
+    margin-bottom: 0.35rem;
+}
+
+.reservas-api-lista {
+    display: grid;
+    gap: 0.85rem;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.reserva-api-item {
+    padding: 1rem 1.15rem;
+    border: 1px solid var(--linea);
+    border-radius: 10px;
+    background-color: #fff;
+}
+
+.reserva-api-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.reserva-api-estado {
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    background-color: rgba(18, 33, 46, 0.08);
+    color: var(--azul-oscuro);
+}
+
+.reserva-api-detalle {
+    margin: 0.2rem 0;
+    font-size: 0.85rem;
+    color: var(--texto-suave);
+}
+
+.reserva-api-total {
+    margin: 0.35rem 0 0;
+    font-size: 0.9rem;
+    font-weight: 600;
 }
 
 /* En tablet y celular el resumen sigue al listado, sin estrechar las tarjetas. */

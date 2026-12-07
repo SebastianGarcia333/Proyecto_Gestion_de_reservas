@@ -1,11 +1,11 @@
-// Inicio de sesión: valida el formulario y compara con las cuentas de registro.js
+// Inicio de sesion conectado al backend via fetch (POST /api/login)
 (function () {
-    const CLAVE_SESION = "pasionViajera_sesion";
     const form = document.getElementById("formLogin");
     if (!form) return;
 
     const campoCorreo = document.getElementById("correoLogin");
     const campoClave = document.getElementById("contrasenaLogin");
+    const botonEnviar = form.querySelector('button[type="submit"]');
 
     function mostrarError(campo, mensaje) {
         campo.setAttribute("aria-invalid", "true");
@@ -17,7 +17,7 @@
         document.getElementById("error-" + campo.id).textContent = "";
     }
 
-    form.addEventListener("submit", (evento) => {
+    form.addEventListener("submit", async (evento) => {
         evento.preventDefault();
 
         const correo = campoCorreo.value.trim().toLowerCase();
@@ -27,7 +27,7 @@
         limpiarError(campoCorreo);
         limpiarError(campoClave);
 
-        // 1. Campos vacíos
+        // 1. Campos vacios
         if (correo === "") {
             mostrarError(campoCorreo, "Escribe tu correo.");
             primerError = campoCorreo;
@@ -48,35 +48,45 @@
             return;
         }
 
-        // 3. Autenticación contra los usuarios guardados
-        let usuario;
-        try {
-            usuario = obtenerUsuarios().find(
-                (cuenta) => cuenta.correo.trim().toLowerCase() === correo && cuenta.contrasena === contrasena
-            );
-        } catch {
-            mostrarError(campoCorreo, "No pudimos leer las cuentas guardadas en este navegador.");
-            campoCorreo.focus();
-            return;
+        // 3. Autenticacion contra el backend con fetch (POST /api/login)
+        const textoOriginal = botonEnviar ? botonEnviar.textContent : "";
+        if (botonEnviar) {
+            botonEnviar.disabled = true;
+            botonEnviar.textContent = "Ingresando...";
         }
 
-        if (!usuario) {
-            mostrarError(campoClave, "Correo o contraseña incorrectos.");
+        try {
+            const respuesta = await window.pedirApi("/api/login", {
+                metodo: "POST",
+                cuerpo: { email: correo, contrasena },
+                conAuth: false
+            });
+
+            const usuario = respuesta.usuario || {};
+            const nombreCompleto = `${usuario.nombre || ""} ${usuario.apellido || ""}`.trim() || correo;
+
+            window.guardarSesion({
+                id: usuario.id,
+                nombre: nombreCompleto,
+                soloNombre: usuario.nombre || "",
+                apellido: usuario.apellido || "",
+                correo: usuario.email || correo,
+                rol: usuario.rol || "Cliente",
+                token: respuesta.token
+            });
+
+            // Inicio consume esta marca al llegar, asi el saludo no se repite al recargar.
+            window.location.href = "../index.html#sesion-iniciada";
+        } catch (error) {
+            const mensaje = error?.message || "No se pudo iniciar sesión.";
+            mostrarError(campoClave, mensaje);
             campoClave.focus();
-            return;
+        } finally {
+            if (botonEnviar) {
+                botonEnviar.disabled = false;
+                botonEnviar.textContent = textoOriginal;
+            }
         }
-
-        // 4. Sesión iniciada: se guarda solo lo necesario
-        try {
-            localStorage.setItem(CLAVE_SESION, JSON.stringify({ nombre: usuario.nombre, correo }));
-        } catch {
-            mostrarError(campoCorreo, "No pudimos guardar tu sesión en este navegador.");
-            campoCorreo.focus();
-            return;
-        }
-
-        // Inicio consume esta marca al llegar, así el saludo no se repite al recargar.
-        window.location.href = "../index.html#sesion-iniciada";
     });
 
     campoCorreo.addEventListener("input", () => limpiarError(campoCorreo));

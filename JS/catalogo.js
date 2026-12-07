@@ -1,68 +1,85 @@
-// Las cinco cards originales permanecen en HTML. Solo añadimos las del administrador.
+// Catalogo conectado al backend via fetch (GET /api/paquetes y GET /api/destinos)
 (() => {
     const catalogo = document.getElementById("catalogo");
+    if (!catalogo) return;
+
     const filtros = catalogo.querySelector(".filtros-destinos");
     const botones = filtros.querySelectorAll("[data-filtro]");
     const resultados = document.getElementById("catalogoResultados");
     const vacio = document.getElementById("catalogoVacio");
     const aviso = document.getElementById("catalogoAviso");
     const grid = document.getElementById("destinosGrid");
-    const claveDestinos = "pasionViajera.destinos"; // La misma clave que usa crud.js.
     let categoriaActual = "todos";
 
-    function crearCard(d) {
+    function crearCard(paquete, destino) {
+        const categoria = window.extraerCategoria(destino?.descripcion);
+        const precio = Number(paquete.precioPorPersona) || 0;
+        const duracion = Number(paquete.duracionDias) || 1;
+        const cupos = Number(paquete.cuposDisponibles);
+        const textoCupos = Number.isFinite(cupos) ? ` · ${cupos} cupos` : "";
+
         const tarjeta = document.createElement("article");
-        tarjeta.className = "destino-card destino-agregado";
-        tarjeta.dataset.categoria = d.categoria;
-        // Esta estructura es fija. Los datos del formulario se asignan con textContent.
+        tarjeta.className = "destino-card";
+        tarjeta.dataset.categoria = categoria;
+        tarjeta.dataset.destino = paquete.nombreDestino || paquete.titulo;
+
         tarjeta.innerHTML = '<img class="destino-img" loading="lazy">' +
             '<div class="destino-cuerpo"><p class="destino-categoria"></p>' +
             '<h2></h2><p class="destino-detalle"></p>' +
             '<p class="destino-precio"><small>Desde</small> <span></span></p>' +
             '<button type="button" class="btn-agregar">Agregar a mi viaje <i data-lucide="plus"></i></button></div>';
-        tarjeta.querySelector("img").src = d.imagen || "../Img/Paisaje.jpg";
-        tarjeta.querySelector("img").alt = d.imagen ? "Imagen de " + d.nombre : "Paisaje de viaje";
-        tarjeta.querySelector(".destino-categoria").textContent = d.categoria;
-        tarjeta.querySelector("h2").textContent = d.nombre;
-        tarjeta.querySelector(".destino-detalle").textContent = d.duracion + " días · " + d.descripcion;
-        tarjeta.querySelector(".destino-precio span").textContent = "$ " + d.precio.toLocaleString("es-CO");
-        // El carrito escucha el mismo botón en las cards fijas y en las creadas aquí.
+
+        const img = tarjeta.querySelector("img");
+        img.src = paquete.imagenUrl || destino?.imagenUrl || "../Img/Paisaje.jpg";
+        img.alt = "Imagen de " + (paquete.titulo || paquete.nombreDestino || "destino");
+        img.addEventListener("error", () => { img.src = "../Img/Paisaje.jpg"; }, { once: true });
+
+        tarjeta.querySelector(".destino-categoria").textContent = categoria;
+        tarjeta.querySelector("h2").textContent = paquete.titulo;
+        tarjeta.querySelector(".destino-detalle").textContent =
+            `${duracion} ${duracion === 1 ? "día" : "días"}${textoCupos} · ${paquete.descripcion || destino?.ciudad || ""}`;
+        tarjeta.querySelector(".destino-precio span").textContent = "$ " + precio.toLocaleString("es-CO");
+
         const agregar = tarjeta.querySelector(".btn-agregar");
-        agregar.dataset.id = d.id;
-        agregar.dataset.nombre = d.nombre;
-        agregar.dataset.precio = d.precio;
-        agregar.dataset.dias = d.duracion;
+        agregar.dataset.id = String(paquete.id);
+        agregar.dataset.paqueteId = String(paquete.id);
+        agregar.dataset.nombre = paquete.titulo;
+        agregar.dataset.precio = String(precio);
+        agregar.dataset.dias = String(duracion);
         return tarjeta;
     }
 
-    function cargarDestinos() {
+    async function cargarDestinosDesdeApi() {
+        aviso.textContent = "Cargando catálogo desde el servidor...";
+        aviso.hidden = false;
+
         try {
-            const texto = localStorage.getItem(claveDestinos);
-            const guardados = texto === null ? [] : JSON.parse(texto);
-            if (!Array.isArray(guardados)) throw new Error("Datos inválidos");
-            const nuevos = document.createDocumentFragment();
-            const ids = new Set();
-            for (const d of guardados) {
-                if (!d || typeof d.id !== "string" || !/^D\d{1,12}$/.test(d.id) || ids.has(d.id) ||
-                    typeof d.nombre !== "string" || typeof d.descripcion !== "string" ||
-                    !["Playa", "Ciudad", "Montaña", "Naturaleza", "Cultura"].includes(d.categoria) ||
-                    !Number.isInteger(d.duracion) || d.duracion <= 0 ||
-                    !Number.isFinite(d.precio) || d.precio <= 0 ||
-                    typeof d.imagen !== "string" ||
-                    (d.imagen !== "" && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(d.imagen))) {
-                    throw new Error("Datos inválidos");
-                }
-                ids.add(d.id);
-                nuevos.append(crearCard(d));
+            const [paquetes, destinos] = await Promise.all([
+                window.pedirApi("/api/paquetes", { conAuth: false }),
+                window.pedirApi("/api/destinos", { conAuth: false }).catch(() => [])
+            ]);
+
+            if (!Array.isArray(paquetes)) throw new Error("Respuesta inválida del catálogo.");
+
+            const mapaDestinos = new Map();
+            if (Array.isArray(destinos)) {
+                for (const d of destinos) mapaDestinos.set(d.id, d);
             }
-            // Reemplazar solo las agregadas evita duplicados y conserva el HTML original.
-            grid.querySelectorAll(".destino-agregado").forEach((tarjeta) => tarjeta.remove());
-            grid.append(nuevos);
+
+            const fragmento = document.createDocumentFragment();
+            for (const p of paquetes) {
+                fragmento.append(crearCard(p, mapaDestinos.get(p.destinoId)));
+            }
+            grid.replaceChildren(fragmento);
             aviso.hidden = true;
-        } catch {
-            aviso.textContent = "No se pudieron cargar los destinos del administrador. Los cinco destinos originales siguen disponibles.";
+
+            if (window.lucide) lucide.createIcons({ root: grid });
+            if (typeof window.refrescarBotonesCarrito === "function") window.refrescarBotonesCarrito();
+        } catch (error) {
+            aviso.textContent = error?.message || "No se pudo cargar el catálogo desde el servidor.";
             aviso.hidden = false;
         }
+
         filtrar(categoriaActual);
     }
 
@@ -91,19 +108,14 @@
         boton.addEventListener("click", () => filtrar(boton.dataset.filtro));
     });
 
-    document.getElementById("catalogoVerTodos").addEventListener("click", () => {
-        filtrar("todos");
-        // El botón del estado vacío desaparece: devolver el foco a un control visible.
-        botones[0].focus();
-    });
+    const verTodos = document.getElementById("catalogoVerTodos");
+    if (verTodos) {
+        verTodos.addEventListener("click", () => {
+            filtrar("todos");
+            botones[0].focus();
+        });
+    }
 
     filtros.hidden = false;
-    cargarDestinos();
-
-    window.addEventListener("storage", (evento) => {
-        if (evento.key === claveDestinos || evento.key === null) cargarDestinos();
-    });
-    window.addEventListener("pageshow", (evento) => {
-        if (evento.persisted) cargarDestinos();
-    });
+    cargarDestinosDesdeApi();
 })();

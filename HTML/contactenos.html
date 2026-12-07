@@ -114,10 +114,8 @@
                 </figure>
             </div>
 
-            <!-- Formulario -->
-            <form class="tarjeta-escribenos" action="https://formspree.io/f/xwlllwdr" method="POST" novalidate>
-
-                <input type="hidden" name="_accept" value="application/json">
+            <!-- Formulario conectado a POST /api/contacto -->
+            <form class="tarjeta-escribenos" id="formContacto" novalidate>
 
                 <!-- El destino abre el formulario: es la pregunta que define el resto de la conversación -->
                 <div class="campo-destino">
@@ -139,7 +137,6 @@
 
                     <div class="formulario-input">
                         <label for="correo">Correo electrónico</label>
-                        <!-- Formspree busca el remitente en «email». El autocompletado usa el id «correo». -->
                         <input type="email" id="correo" name="email" placeholder="Ej: mariana@hotmail.com"
                             autocomplete="email" aria-describedby="error-correo">
                         <span class="mensaje-error" id="error-correo"></span>
@@ -160,7 +157,8 @@
                     </div>
                 </div>
 
-                <button type="submit" class="boton-principal boton-enviar">Enviar mensaje</button>
+                <button type="submit" class="boton-principal boton-enviar" id="botonEnviarContacto">Enviar mensaje</button>
+                <p id="estadoEnvioContacto" role="status"></p>
             </form>
 
         </div>
@@ -238,9 +236,10 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://unpkg.com/lucide@1.70.0/dist/umd/lucide.min.js"></script>
 
-    <script src="../JS/usuarios.js"></script>
+    <script src="../JS/config.js"></script>
+    <script src="../JS/api.js"></script>
     <script>
-        // Mismas reglas de validación de antes; el error se muestra bajo el campo en lugar de con alert()
+        // Validacion y envio del formulario de contacto al backend via fetch (POST /api/contacto)
         const reglas = [
             { id: "nombre", valido: (valor) => valor !== "", mensaje: "Escribe tu nombre." },
             { id: "correo", valido: (valor) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor), mensaje: "Escribe un correo válido." },
@@ -253,7 +252,7 @@
             document.getElementById("error-" + id).textContent = "";
         }
 
-        function validarFormulario(evento) {
+        async function enviarFormulario(evento) {
             evento.preventDefault();
             let primerError = null;
 
@@ -273,14 +272,44 @@
                 return;
             }
 
-            evento.target.submit();
+            const boton = document.getElementById("botonEnviarContacto");
+            const estado = document.getElementById("estadoEnvioContacto");
+            const textoOriginal = boton.textContent;
+            boton.disabled = true;
+            boton.textContent = "Enviando...";
+            estado.textContent = "";
+
+            const destino = document.getElementById("destino").value.trim();
+            const telefono = document.getElementById("telefono").value.trim();
+            const mensajeBase = document.getElementById("mensaje").value.trim();
+            const asunto = destino ? `Consulta sobre ${destino}` : "Consulta de viaje";
+            const mensaje = telefono ? `${mensajeBase}\nTeléfono: ${telefono}` : mensajeBase;
+
+            try {
+                await window.pedirApi("/api/contacto", {
+                    metodo: "POST",
+                    cuerpo: {
+                        nombreRemitente: document.getElementById("nombre").value.trim(),
+                        emailRemitente: document.getElementById("correo").value.trim(),
+                        asunto,
+                        mensaje
+                    }
+                });
+                evento.target.reset();
+                estado.textContent = "Mensaje enviado. Un asesor de Pasión Viajera revisará tu consulta.";
+            } catch (error) {
+                estado.textContent = error?.message || "No se pudo enviar el mensaje. Intenta nuevamente.";
+            } finally {
+                boton.disabled = false;
+                boton.textContent = textoOriginal;
+            }
         }
 
         reglas.forEach((regla) => {
             document.getElementById(regla.id).addEventListener("input", () => limpiarError(regla.id));
         });
 
-        document.querySelector("form").addEventListener("submit", validarFormulario);
+        document.getElementById("formContacto").addEventListener("submit", enviarFormulario);
 
         const usarDatos = document.getElementById("usarDatosCuenta");
         const estadoDatos = document.getElementById("estadoDatosCuenta");
@@ -291,7 +320,6 @@
             const sesion = window.sesionActual();
             usarDatos.hidden = !sesion;
             if (correoAutocompletado && sesion?.correo !== correoAutocompletado) {
-                // Al cambiar de viajero retiramos los datos copiados y conservamos el resto del mensaje.
                 for (const [campo, valor] of camposCompletados) {
                     if (campo.value === valor) campo.value = "";
                 }
@@ -305,17 +333,7 @@
             const sesion = window.sesionActual();
             if (!sesion) return;
 
-            // El teléfono está en el registro. La sesión solo guarda el nombre y el correo.
-            let telefono;
-            try {
-                const correo = sesion.correo.trim().toLowerCase();
-                const cuenta = obtenerUsuarios().find((usuario) => usuario.correo.trim().toLowerCase() === correo);
-                telefono = cuenta?.telefono;
-            } catch {
-                telefono = "";
-            }
             const datos = { nombre: sesion.nombre, correo: sesion.correo };
-            if (telefono) datos.telefono = telefono;
             for (const [id, valor] of Object.entries(datos)) {
                 const campo = document.getElementById(id);
                 campo.value = valor;
@@ -323,8 +341,7 @@
                 limpiarError(id);
             }
             correoAutocompletado = sesion.correo;
-            estadoDatos.textContent = telefono ? "Nombre, correo y teléfono completados." :
-                "Nombre y correo completados. Revisa el teléfono antes de enviar.";
+            estadoDatos.textContent = "Nombre y correo completados desde tu cuenta. Revisa tu teléfono antes de enviar.";
         });
     </script>
 

@@ -127,24 +127,8 @@
                             <path d="m3.646 5.646.708-.708L8 8.586l3.646-3.648.708.708-4 4a.5.5 0 0 1-.708 0l-4-4Z" />
                         </svg>
                     </button>
-                    <div class="filtroCatalogo-menu filtroCatalogo-menu-destinos" id="destinoMenu" hidden>
-                        <button class="filtroCatalogo-destino" type="button" data-destino="San Andrés">
-                            <img src="Img/Playa2.jpg" alt="" width="68" height="52" loading="lazy">
-                            <span>Paraíso en San Andrés</span>
-                        </button>
-                        <button class="filtroCatalogo-destino" type="button" data-destino="La Guajira">
-                            <img src="Img/guajira.jpg" alt="" width="68" height="52" loading="lazy">
-                            <span>Aventura en La Guajira</span>
-                        </button>
-                        <button class="filtroCatalogo-destino" type="button" data-destino="Santa Marta">
-                            <img src="Img/playa.jpg" alt="" width="68" height="52" loading="lazy">
-                            <span>Experiencia Santa Marta</span>
-                        </button>
-                        <button class="filtroCatalogo-destino" type="button" data-destino="Cartagena">
-                            <img src="Img/rio.jpg" alt="" width="68" height="52" loading="lazy">
-                            <span>Escapada a Cartagena</span>
-                        </button>
-                    </div>
+                    <!-- Las opciones se cargan dinámicamente desde GET /api/paquetes (JS/inicio.js). -->
+                    <div class="filtroCatalogo-menu filtroCatalogo-menu-destinos" id="destinoMenu" hidden></div>
                 </div>
 
                 <!-- Campo 2: fecha -->
@@ -309,76 +293,8 @@
 
                 </div>
 
-                <div class="destinos-grid" id="destinosGrid">
-                    <article class="destino-card" data-destino="San Andrés">
-                        <img class="destino-img"
-                            src="https://images.unsplash.com/photo-1592782985575-a96c6e647155?q=80&w=928&auto=format&fit=crop"
-                            alt="Mar de siete colores en San Andrés" width="928" height="620" loading="lazy">
-                        <div class="destino-cuerpo">
-                            <p class="destino-categoria">Playa</p>
-                            <h3>Paraíso en San Andrés</h3>
-                            <p class="destino-detalle">5 días · Caribe colombiano</p>
-                            <p class="destino-precio"><small>Desde</small> $950.000</p>
-                            <button type="button" class="btn-agregar" data-id="san-andres"
-                                data-nombre="Paraíso en San Andrés" data-precio="950000" data-dias="5">
-                                Agregar a mi viaje <i data-lucide="plus"></i>
-                            </button>
-
-                        </div>
-                    </article>
-
-                    <article class="destino-card" data-destino="La Guajira">
-                        <img class="destino-img" src="Img/guajira.jpg"
-                            alt="Paisaje rocoso del Cabo de la Vela, en La Guajira" width="960" height="601"
-                            loading="lazy">
-                        <div class="destino-cuerpo">
-                            <p class="destino-categoria">Naturaleza</p>
-                            <h3>Aventura en La Guajira</h3>
-                            <p class="destino-detalle">4 días · Desierto y mar</p>
-                            <p class="destino-precio"><small>Desde</small> $750.000</p>
-                            <button type="button" class="btn-agregar" data-id="la-guajira"
-                                data-nombre="Aventura en La Guajira" data-precio="750000" data-dias="4">
-                                Agregar a mi viaje <i data-lucide="plus"></i>
-                            </button>
-
-                        </div>
-                    </article>
-
-                    <article class="destino-card" data-destino="Santa Marta">
-                        <img class="destino-img"
-                            src="https://images.unsplash.com/photo-1473116763249-2faaef81ccda?w=600"
-                            alt="Playa de Santa Marta con montañas al fondo" width="600" height="400" loading="lazy">
-                        <div class="destino-cuerpo">
-                            <p class="destino-categoria">Playa</p>
-                            <h3>Experiencia Santa Marta</h3>
-                            <p class="destino-detalle">4 días · Playa y Sierra Nevada</p>
-                            <p class="destino-precio"><small>Desde</small> $950.000</p>
-                            <button type="button" class="btn-agregar" data-id="santa-marta"
-                                data-nombre="Experiencia Santa Marta" data-precio="950000" data-dias="4">
-                                Agregar a mi viaje <i data-lucide="plus"></i>
-                            </button>
-
-                        </div>
-                    </article>
-
-                    <article class="destino-card" data-destino="Cartagena">
-                        <img class="destino-img"
-                            src="https://images.unsplash.com/photo-1714686495394-73e2bb1bbd39?q=80&w=1472&auto=format&fit=crop"
-                            alt="Calles coloridas de la ciudad amurallada de Cartagena" width="1472" height="980"
-                            loading="lazy">
-                        <div class="destino-cuerpo">
-                            <p class="destino-categoria">Cultura</p>
-                            <h3>Escapada a Cartagena</h3>
-                            <p class="destino-detalle">3 días · Ciudad amurallada</p>
-                            <p class="destino-precio"><small>Desde</small> $850.000</p>
-                            <button type="button" class="btn-agregar" data-id="cartagena"
-                                data-nombre="Escapada a Cartagena" data-precio="850000" data-dias="3">
-                                Agregar a mi viaje <i data-lucide="plus"></i>
-                            </button>
-
-                        </div>
-                    </article>
-                </div>
+                <!-- Los destinos destacados se cargan dinámicamente desde GET /api/paquetes (JS/inicio.js). -->
+                <div class="destinos-grid" id="destinosGrid"></div>
                 <div class="destinos-acciones">
                     <a href="HTML/servicios.html" class="enlace-catalogo">Ver catálogo completo <i data-lucide="arrow-right"></i></a>
                 </div>
@@ -615,6 +531,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://unpkg.com/lucide@1.70.0/dist/umd/lucide.min.js"></script>
+    <script src="JS/config.js" defer></script>
+    <script src="JS/api.js" defer></script>
     <script src="JS/inicio.js" defer></script>
     <script src="JS/carrito.js" defer></script>
     <script src="JS/sesion.js" defer></script>

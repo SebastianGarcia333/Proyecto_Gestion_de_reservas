@@ -104,8 +104,9 @@
                         <dt>Total estimado</dt>
                         <dd><span>COP</span> <strong id="totalReserva">$ 0</strong></dd>
                     </dl>
-                    <!-- Por ahora la consulta continúa en contacto; no se confirma ni se cobra una reserva. -->
-                    <a href="contactenos.html" class="viaje-continuar">Consultar esta reserva <i data-lucide="arrow-right"></i></a>
+                    <button type="button" class="viaje-continuar" id="confirmarReserva">Confirmar reserva <i data-lucide="check"></i></button>
+                    <p class="reserva-estado-api" id="estadoConfirmacionReserva" role="status"></p>
+                    <a href="contactenos.html" class="reserva-enlace-secundario">Consultar con un asesor <i data-lucide="arrow-right"></i></a>
                     <p class="viaje-nota">Precio y disponibilidad sujetos a confirmación con un asesor.</p>
                     <button type="button" class="viaje-vaciar" id="vaciarReserva">Vaciar mi viaje</button>
                 </aside>
@@ -117,6 +118,13 @@
                 <h2 id="tituloReservaVacia">Aún no has agregado destinos</h2>
                 <p>Agrega uno desde el catálogo para revisarlo aquí.</p>
                 <a href="servicios.html" class="boton-principal">Explorar destinos <i data-lucide="arrow-right"></i></a>
+            </section>
+
+            <!-- Reservas registradas en la base de datos para la cuenta actual (GET /api/reservas). -->
+            <section class="reservas-confirmadas" id="misReservasConfirmadas" aria-labelledby="tituloReservasApi" hidden>
+                <h2 id="tituloReservasApi">Mis reservas registradas</h2>
+                <p class="reservas-cantidad" id="estadoReservasApi" role="status"></p>
+                <ul class="reservas-api-lista" id="listaReservasApi"></ul>
             </section>
 
             <section class="reservas-ayuda" aria-labelledby="tituloAyudaReserva">
@@ -243,6 +251,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://unpkg.com/lucide@1.70.0/dist/umd/lucide.min.js"></script>
+    <script src="../JS/config.js" defer></script>
+    <script src="../JS/api.js" defer></script>
     <script src="../JS/carrito.js" defer></script>
     <script src="../JS/sesion.js" defer></script>
     <script src="../JS/vidrio-liquido.js" defer></script>

@@ -1,23 +1,25 @@
-# Gestion de reservas Agencia de viajes
+# Gestión de reservas — Agencia de viajes Pasión Viajera
 
-Jonathan David Lozano Calderón
-
-Alexis Rodriguez Betancur  
-
-Juan Sebastian Garcia Gonzalez 
-
-Luis Stevan Quijano Perilla 
-
-Jimmy Andrés Peralta Gordillo
+## Integrantes
+- Jonathan David Lozano Calderón
+- Alexis Rodriguez Betancur
+- Juan Sebastian Garcia Gonzalez
+- Luis Stevan Quijano Perilla
+- Jimmy Andrés Peralta Gordillo
 
 ## Deploy
-- **Sitio web (público):** https://sebastiangarcia333.github.io/Proyecto_Gestion_de_reservas/
+- **Sitio web (GitHub Pages):** https://sebastiangarcia333.github.io/Proyecto_Gestion_de_reservas/
 - **Panel Administrador (CRUD):** https://sebastiangarcia333.github.io/Proyecto_Gestion_de_reservas/HTML/CRUD.html
+- **Backend API (Render):** https://pasion-viajera-backend.onrender.com
+- **Documentación Swagger:** https://pasion-viajera-backend.onrender.com/swagger-ui.html
+- **Repositorio Backend:** https://github.com/Jonathan-DLC/pasion-viajera-backend
 
-## Destinos del administrador
+## Conexión Frontend + Backend (`fetch`)
+La configuración de la API vive en `JS/config.js` (usa `http://localhost:8080` en local y `https://pasion-viajera-backend.onrender.com` en producción) y el cliente HTTP con manejo de JWT en `JS/api.js`:
 
-- Las cinco cards escritas en `HTML/servicios.html` permanecen fijas.
-- Los destinos nuevos se guardan desde `JS/crud.js` en la clave `pasionViajera.destinos` de `localStorage`.
-- `JS/catalogo.js` lee esa misma clave y añade sus cards, sin duplicar las originales. También refleja las ediciones y eliminaciones.
-- Las imágenes son opcionales: JPG, PNG o WebP de hasta 500 KB. Se guardan como texto con `FileReader` para conservarlas al recargar.
-- Usa un servidor local o GitHub Pages y abre ambas vistas en el mismo navegador y origen. Los datos pertenecen a ese navegador; no se comparten entre dispositivos ni entre el sitio local y el publicado.
+- **Registro de usuario (`JS/registro.js`):** `POST /api/registro`
+- **Inicio de sesión y perfil (`JS/login.js`, `JS/sesion.js`):** `POST /api/login` y `GET /api/cuenta` (Bearer JWT)
+- **Catálogo de paquetes y destinos (`JS/catalogo.js`, `JS/inicio.js`):** `GET /api/paquetes` y `GET /api/destinos`
+- **Panel Administrador CRUD (`JS/crud.js`, `HTML/CRUD.html`):** `GET`, `POST`, `PUT` y `DELETE` sobre `/api/destinos` y `/api/paquetes` (requiere rol `Administrador`)
+- **Reservas (`JS/carrito.js`, `HTML/reservas.html`):** `POST /api/reservas` y `GET /api/reservas`
+- **Contacto (`HTML/contactenos.html`):** `POST /api/contacto`

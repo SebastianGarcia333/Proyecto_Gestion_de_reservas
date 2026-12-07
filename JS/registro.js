@@ -1,7 +1,6 @@
+// Registro de usuario conectado al backend via fetch (POST /api/registro)
 const formulario = document.getElementById("formRegistro");
 
-//validaciones
-// Cada regla recibe el valor del campo y, como segundo dato, todo el formulario
 const reglas = [
     {
         id: "nombre",
@@ -23,8 +22,8 @@ const reglas = [
     },
     {
         id: "contrasena",
-        valido: (valor) => valor.length >= 8,
-        mensaje: "La contraseña debe tener al menos 8 caracteres."
+        valido: (valor) => valor.length >= 8 && valor.length <= 72,
+        mensaje: "La contraseña debe tener entre 8 y 72 caracteres."
     },
     {
         id: "confirmarContrasena",
@@ -35,13 +34,18 @@ const reglas = [
 
 function mostrarError(id, mensaje) {
     const campo = document.getElementById(id);
+    if (!campo) return;
     campo.setAttribute("aria-invalid", "true");
-    document.getElementById("error-" + id).textContent = mensaje;
+    const span = document.getElementById("error-" + id);
+    if (span) span.textContent = mensaje;
 }
 
 function limpiarError(id) {
-    document.getElementById(id).removeAttribute("aria-invalid");
-    document.getElementById("error-" + id).textContent = "";
+    const campo = document.getElementById(id);
+    if (!campo) return;
+    campo.removeAttribute("aria-invalid");
+    const span = document.getElementById("error-" + id);
+    if (span) span.textContent = "";
 }
 
 function obtenerDatosFormulario() {
@@ -75,56 +79,87 @@ function validarFormulario(usuario) {
     return esValido;
 }
 
-function guardarUsuario(usuario) {
-    const usuarios = obtenerUsuarios();
-
-    //verifica si ya existe el correo
-    const correoExiste = usuarios.some((cuenta) => cuenta.correo.trim().toLowerCase() === usuario.correo);
-
-    if (correoExiste) {
-        mostrarError("correo", "Ya existe una cuenta con este correo.");
-        document.getElementById("correo").focus();
-        return false;
-    }
-
-    usuarios.push(usuario);
-    localStorage.setItem(CLAVE_USUARIOS, JSON.stringify(usuarios));
-    return true;
+function separarNombreYApellido(nombreCompleto) {
+    const partes = nombreCompleto.trim().split(/\s+/);
+    const nombre = partes[0] || "";
+    const apellido = partes.slice(1).join(" ") || partes[0] || "";
+    return { nombre, apellido };
 }
 
-// confirma envio y avisa si paso algo
-formulario.addEventListener("submit", (evento) => {
-    evento.preventDefault();
+if (formulario) {
+    const botonEnviar = formulario.querySelector('button[type="submit"]');
 
-    const usuario = obtenerDatosFormulario();
-    if (!validarFormulario(usuario)) return;
+    formulario.addEventListener("submit", async (evento) => {
+        evento.preventDefault();
 
-    // La confirmación solo sirve para validar; no se guarda con la cuenta
-    const { confirmarContrasena, ...cuenta } = usuario;
+        const usuario = obtenerDatosFormulario();
+        if (!validarFormulario(usuario)) return;
 
-    try {
-        if (!guardarUsuario(cuenta)) return;
-    } catch (error) {
-        const mensaje = error && typeof error.message === "string"
-            ? error.message
-            : "No fue posible guardar la cuenta.";
-        alert(mensaje);
-        return;
+        const { nombre, apellido } = separarNombreYApellido(usuario.nombre);
+        const textoOriginal = botonEnviar ? botonEnviar.textContent : "";
+        if (botonEnviar) {
+            botonEnviar.disabled = true;
+            botonEnviar.textContent = "Creando cuenta...";
+        }
+
+        try {
+            await window.pedirApi("/api/registro", {
+                metodo: "POST",
+                cuerpo: {
+                    nombre,
+                    apellido,
+                    email: usuario.correo,
+                    contrasena: usuario.contrasena,
+                    telefono: usuario.telefono
+                },
+                conAuth: false
+            });
+
+            formulario.reset();
+
+            // Lleva a la pestana de inicio de sesion y precarga el correo recien creado
+            const pestanaLogin = document.getElementById("tab-login");
+            if (pestanaLogin) pestanaLogin.click();
+            const correoLogin = document.getElementById("correoLogin");
+            if (correoLogin) {
+                correoLogin.value = usuario.correo;
+                correoLogin.focus();
+            }
+            if (typeof mostrarAvisoCuenta === "function") {
+                mostrarAvisoCuenta("Cuenta creada", "Ya puedes iniciar sesión con tu correo.", correoLogin);
+            }
+        } catch (error) {
+            if (error?.status === 409) {
+                mostrarError("correo", error.message || "Ya existe una cuenta con este correo.");
+                document.getElementById("correo").focus();
+            } else if (error?.campos && Object.keys(error.campos).length > 0) {
+                const mapa = { email: "correo", contrasena: "contrasena", nombre: "nombre", apellido: "nombre", telefono: "telefono" };
+                let primerCampo = null;
+                for (const [clave, texto] of Object.entries(error.campos)) {
+                    const id = mapa[clave] || "correo";
+                    mostrarError(id, texto);
+                    if (!primerCampo) primerCampo = document.getElementById(id);
+                }
+                if (primerCampo) primerCampo.focus();
+            } else {
+                mostrarError("correo", error?.message || "No fue posible crear la cuenta.");
+                document.getElementById("correo").focus();
+            }
+        } finally {
+            if (botonEnviar) {
+                botonEnviar.disabled = false;
+                botonEnviar.textContent = textoOriginal;
+            }
+        }
+    });
+
+    reglas.forEach((regla) => {
+        const el = document.getElementById(regla.id);
+        if (el) el.addEventListener("input", () => limpiarError(regla.id));
+    });
+
+    const campoContrasena = document.getElementById("contrasena");
+    if (campoContrasena) {
+        campoContrasena.addEventListener("input", () => limpiarError("confirmarContrasena"));
     }
-
-    formulario.reset();
-
-    // Lleva a la pestaña de inicio de sesión (existe en login_registro.html)
-    const pestanaLogin = document.getElementById("tab-login");
-    if (pestanaLogin) pestanaLogin.click();
-    const correoLogin = document.getElementById("correoLogin");
-    correoLogin.focus();
-    mostrarAvisoCuenta("Cuenta creada", "Ya puedes iniciar sesión.", correoLogin);
-});
-
-reglas.forEach((regla) => {
-    document.getElementById(regla.id).addEventListener("input", () => limpiarError(regla.id));
-});
-
-// Si cambian la contraseña, el aviso de "no coinciden" se actualiza
-document.getElementById("contrasena").addEventListener("input", () => limpiarError("confirmarContrasena"));
+}

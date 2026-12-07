@@ -1,7 +1,6 @@
-// Mi viaje usa su propia clave; no guardamos la selección en la colección del administrador.
+// Mi viaje: seleccion local y confirmacion/consulta de reservas via fetch (POST/GET /api/reservas).
 (() => {
     const claveCarrito = "pasionViajera.carrito";
-    const claveDestinos = "pasionViajera.destinos";
     const maximoPersonas = 9;
     const panel = document.getElementById("panelViaje");
     const imagenPredeterminada = new URL("../Img/Paisaje.jpg", document.currentScript.src).href;
@@ -15,10 +14,14 @@
     }
 
     function formatoPrecio(numero) {
-        return "$ " + numero.toLocaleString("es-CO", { maximumFractionDigits: 2 });
+        return "$ " + Number(numero || 0).toLocaleString("es-CO", { maximumFractionDigits: 2 });
     }
 
-    // El aviso se muestra donde estamos trabajando: dentro del panel o debajo del header.
+    function hoyIso() {
+        const hoy = new Date();
+        return new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    }
+
     function mostrarAviso(texto, esError = false) {
         mensajeActual = texto;
         mensajeEsError = esError;
@@ -50,15 +53,16 @@
         }
     }
 
-    // Una fecha antigua sigue siendo legible. No borramos un viaje porque hayan pasado los días.
     function destinoValido(d) {
-        return d && typeof d.id === "string" &&
-            /^(san-andres|la-guajira|santa-marta|cartagena|eje-cafetero|D\d{1,12})$/.test(d.id) &&
+        return d &&
+            Number.isInteger(d.paqueteId) && d.paqueteId > 0 &&
+            typeof d.id === "string" && d.id.trim() !== "" &&
             typeof d.nombre === "string" && d.nombre.trim() !== "" &&
             typeof d.descripcion === "string" &&
-            ["Playa", "Ciudad", "Montaña", "Naturaleza", "Cultura"].includes(d.categoria) &&
+            typeof d.categoria === "string" && d.categoria.trim() !== "" &&
             Number.isInteger(d.duracion) && d.duracion > 0 &&
-            Number.isFinite(d.precio) && d.precio > 0 && imagenValida(d.imagen) &&
+            Number.isFinite(d.precio) && d.precio > 0 &&
+            imagenValida(d.imagen) &&
             Number.isInteger(d.personas) && d.personas >= 1 && d.personas <= maximoPersonas &&
             fechaValida(d.fecha);
     }
@@ -69,28 +73,26 @@
             const guardados = texto === null ? [] : JSON.parse(texto);
             if (!Array.isArray(guardados)) throw new Error("Selección inválida");
             const ids = new Set();
-            let total = 0;
+            const validos = [];
             for (const d of guardados) {
-                if (!destinoValido(d) || ids.has(d.id)) throw new Error("Destino inválido");
+                if (!destinoValido(d) || ids.has(d.id)) continue;
                 ids.add(d.id);
-                total += d.precio * d.personas;
+                validos.push(d);
             }
-            if (!Number.isFinite(total)) throw new Error("Total inválido");
-            carrito = guardados;
+            carrito = validos;
             mostrarAviso("");
             return true;
         } catch {
-            mostrarAviso("No se pudo leer tu viaje guardado. Revisa el almacenamiento del navegador; los datos no se han reemplazado.", true);
+            mostrarAviso("No se pudo leer tu viaje guardado. Revisa el almacenamiento del navegador.", true);
             return false;
         }
     }
 
-    // Primero guardamos. Si el navegador lo rechaza, la selección que se ve no cambia.
     function guardarCarrito(nuevoCarrito) {
         let total = 0;
         for (const d of nuevoCarrito) total += d.precio * d.personas;
         if (!Number.isFinite(total)) {
-            mostrarAviso("El importe de este viaje es demasiado grande. Revisa el precio del destino.", true);
+            mostrarAviso("El importe de este viaje es demasiado grande.", true);
             return false;
         }
         try {
@@ -99,42 +101,22 @@
             dibujarCarrito();
             return true;
         } catch {
-            mostrarAviso("No se pudo guardar tu cambio. El almacenamiento está lleno o bloqueado; tu selección anterior se conserva.", true);
+            mostrarAviso("No se pudo guardar tu cambio en el navegador.", true);
             return false;
         }
     }
 
     function buscarIndice(id) {
-        return carrito.findIndex((destino) => destino.id === id);
+        return carrito.findIndex((destino) => destino.id === String(id));
     }
 
-    // Las fotos subidas ya están guardadas por crud.js. Leerlas aquí evita duplicar su tamaño.
-    function cargarImagenesAdministrador() {
-        const imagenes = {};
-        try {
-            const guardados = JSON.parse(localStorage.getItem(claveDestinos) || "[]");
-            if (Array.isArray(guardados)) {
-                for (const d of guardados) {
-                    if (d && /^D\d{1,12}$/.test(d.id) && typeof d.imagen === "string" &&
-                        /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(d.imagen)) {
-                        imagenes[d.id] = d.imagen;
-                    }
-                }
-            }
-        } catch {
-            // Si esa colección no se puede leer, la reserva conserva sus datos y usa la foto de respaldo.
-        }
-        return imagenes;
-    }
-
-    function crearItem(d, esPagina, imagenes) {
+    function crearItem(d, esPagina) {
         const item = document.createElement("li");
         item.className = "viaje-item";
         item.dataset.id = d.id;
         const informacion = '<img class="viaje-item-imagen" loading="lazy">' +
             '<div class="viaje-item-info"><p class="viaje-item-meta"></p><h3></h3>' +
             '<p class="viaje-item-descripcion"></p><p class="viaje-item-precio"></p></div>';
-        // Las etiquetas son fijas; los textos del administrador se asignan debajo con textContent.
         item.innerHTML = (esPagina ? informacion : '<div class="viaje-item-cabecera">' + informacion + '</div>') +
             '<div class="viaje-item-controles"><div class="campo-viaje">' +
             '<span class="campo-viaje-etiqueta">Personas</span><div class="selector-cantidad" role="group">' +
@@ -146,14 +128,16 @@
             '<p class="viaje-item-subtotal"><span>Subtotal</span><strong></strong></p></div>';
 
         const foto = item.querySelector("img");
-        foto.src = imagenes[d.id] || d.imagen || imagenPredeterminada;
+        foto.src = d.imagen || imagenPredeterminada;
         foto.alt = "Imagen de " + d.nombre;
         foto.width = esPagina ? 130 : 76;
         foto.height = esPagina ? 190 : 92;
         foto.addEventListener("error", () => { foto.src = imagenPredeterminada; }, { once: true });
+
         item.querySelector(".viaje-item-meta").textContent = d.categoria + " · " + d.duracion + " días";
         item.querySelector("h3").textContent = d.nombre;
         item.querySelector(".viaje-item-descripcion").textContent = d.descripcion;
+
         const precio = item.querySelector(".viaje-item-precio");
         precio.textContent = formatoPrecio(d.precio) + " ";
         const unidad = document.createElement("span");
@@ -167,6 +151,7 @@
         item.querySelector(".selector-cantidad").setAttribute("aria-labelledby", etiqueta.id);
         item.querySelector("output").textContent = d.personas;
         item.querySelector("output").setAttribute("aria-label", "Personas en " + d.nombre);
+
         const restar = item.querySelector('[data-accion="restar"]');
         const sumar = item.querySelector('[data-accion="sumar"]');
         restar.disabled = d.personas === 1;
@@ -174,15 +159,16 @@
         restar.setAttribute("aria-label", "Quitar una persona de " + d.nombre);
         sumar.setAttribute("aria-label", "Agregar una persona a " + d.nombre);
         item.querySelector('[data-accion="eliminar"]').setAttribute("aria-label", "Quitar " + d.nombre + " del viaje");
+
         const fecha = item.querySelector("input");
         fecha.id = prefijo + "-fecha-" + d.id;
+        fecha.min = hoyIso();
         fecha.value = d.fecha;
         item.querySelector("label").htmlFor = fecha.id;
         return item;
     }
 
     function dibujarCarrito() {
-        const imagenes = cargarImagenesAdministrador();
         let personas = 0;
         let total = 0;
         for (const d of carrito) {
@@ -192,8 +178,11 @@
         const resumen = carrito.length + (carrito.length === 1 ? " destino · " : " destinos · ") +
             personas + (personas === 1 ? " viajero" : " viajeros");
         const vacio = carrito.length === 0;
-        obtener("contadorViaje").textContent = carrito.length;
-        obtener("contadorViaje").hidden = vacio;
+
+        if (obtener("contadorViaje")) {
+            obtener("contadorViaje").textContent = carrito.length;
+            obtener("contadorViaje").hidden = vacio;
+        }
         for (const id of ["panelResumen", "cantidadReserva", "resumenCantidadReserva"]) {
             if (obtener(id)) obtener(id).textContent = resumen;
         }
@@ -204,13 +193,14 @@
             const lista = obtener(id);
             if (!lista) continue;
             const nuevos = document.createDocumentFragment();
-            for (const d of carrito) nuevos.append(crearItem(d, id === "listaReserva", imagenes));
+            for (const d of carrito) nuevos.append(crearItem(d, id === "listaReserva"));
             lista.replaceChildren(nuevos);
         }
         if (obtener("viajeVacio")) obtener("viajeVacio").hidden = !vacio;
         if (obtener("pieViaje")) obtener("pieViaje").hidden = vacio;
         if (obtener("contenidoReserva")) obtener("contenidoReserva").hidden = vacio;
         if (obtener("reservaVacia")) obtener("reservaVacia").hidden = !vacio;
+
         const desglose = obtener("desgloseReserva");
         if (desglose) {
             const filas = document.createDocumentFragment();
@@ -225,6 +215,7 @@
             }
             desglose.replaceChildren(filas);
         }
+
         document.querySelectorAll(".btn-agregar").forEach((boton) => {
             const indice = buscarIndice(boton.dataset.id);
             boton.classList.toggle("agregado", indice !== -1);
@@ -237,8 +228,6 @@
         dibujarIconos();
     }
 
-    // El carrito vuelve a crear sus botones en cada cambio, así que los íconos se dibujan después.
-    // Sin el CDN de Lucide, los marcadores muestran el símbolo de texto que llevan dentro.
     function dibujarIconos() {
         if (window.lucide) lucide.createIcons();
     }
@@ -248,22 +237,23 @@
     }
 
     function agregarDestino(boton) {
-        // Volvemos a leer antes de cambiar, para incluir lo que se haya agregado en otra pestaña.
         if (!cargarCarrito()) return;
         const tarjeta = boton.closest(".destino-card");
+        const paqueteId = Number(boton.dataset.paqueteId);
         const destino = {
-            id: boton.dataset.id,
+            id: String(boton.dataset.id || paqueteId),
+            paqueteId,
             nombre: boton.dataset.nombre,
             precio: Number(boton.dataset.precio),
             duracion: Number(boton.dataset.dias),
             categoria: tarjeta.querySelector(".destino-categoria").textContent.trim(),
             descripcion: tarjeta.querySelector(".destino-detalle").textContent.split(" · ").slice(1).join(" · "),
-            imagen: tarjeta.classList.contains("destino-agregado") ? "" : tarjeta.querySelector("img").src,
+            imagen: tarjeta.querySelector("img")?.src || "",
             personas: 1,
             fecha: ""
         };
         if (!destinoValido(destino)) {
-            mostrarAviso("Este destino tiene datos incompletos. Revisa su información antes de agregarlo.", true);
+            mostrarAviso("Este destino todavía se está cargando desde el servidor. Intenta de nuevo en un momento.", true);
             return;
         }
         const indice = buscarIndice(destino.id);
@@ -276,7 +266,6 @@
                 mostrarAviso("Puedes seleccionar hasta 9 personas por destino.", true);
                 return;
             }
-            // Repetir el destino suma una persona y conserva la fecha que ya escogimos.
             nuevos[indice] = { ...destino, personas: carrito[indice].personas + 1, fecha: carrito[indice].fecha };
         }
         if (!guardarCarrito(nuevos)) return;
@@ -293,13 +282,12 @@
         if (!item) {
             const siguiente = lista.querySelector('[data-accion="eliminar"]') ||
                 obtener(listaId === "listaReserva" ? "reservaVacia" : "viajeVacio").querySelector("a");
-            siguiente.focus();
+            if (siguiente) siguiente.focus();
             return;
         }
         let control = accion === "fecha" ? item.querySelector("input") : item.querySelector('[data-accion="' + accion + '"]');
-        // Al llegar al límite, el botón pulsado se desactiva. Dejamos el foco en el que permite volver.
-        if (control.disabled) control = item.querySelector('[data-accion="' + (accion === "sumar" ? "restar" : "sumar") + '"]');
-        control.focus({ preventScroll: true });
+        if (control && control.disabled) control = item.querySelector('[data-accion="' + (accion === "sumar" ? "restar" : "sumar") + '"]');
+        if (control) control.focus({ preventScroll: true });
     }
 
     function cambiarItem(elemento, accion) {
@@ -345,10 +333,124 @@
         if (!confirm("¿Quitar todos los destinos de tu viaje?")) return;
         if (!guardarCarrito([])) return;
         mostrarAviso("Tu viaje quedó vacío. Puedes explorar otros destinos.");
-        obtener(desdePagina ? "reservaVacia" : "viajeVacio").querySelector("a").focus();
+        const volver = obtener(desdePagina ? "reservaVacia" : "viajeVacio")?.querySelector("a");
+        if (volver) volver.focus();
     }
 
-    // Escuchamos en el documento porque el catálogo también crea cards después de cargar la página.
+    let cargandoReservas = false;
+
+    async function cargarReservasConfirmadas() {
+        const seccion = obtener("misReservasConfirmadas");
+        const lista = obtener("listaReservasApi");
+        const estado = obtener("estadoReservasApi");
+        if (!seccion || !lista || !estado || cargandoReservas) return;
+
+        const token = typeof window.leerToken === "function" ? window.leerToken() : null;
+        if (!token) {
+            seccion.hidden = true;
+            return;
+        }
+
+        cargandoReservas = true;
+        seccion.hidden = false;
+        estado.textContent = "Cargando tus reservas desde el servidor...";
+
+        try {
+            const [reservas, paquetes] = await Promise.all([
+                window.pedirApi("/api/reservas"),
+                window.pedirApi("/api/paquetes", { conAuth: false }).catch(() => [])
+            ]);
+
+            const mapaTitulos = new Map();
+            if (Array.isArray(paquetes)) {
+                for (const p of paquetes) mapaTitulos.set(p.id, p.titulo);
+            }
+
+            if (!Array.isArray(reservas) || reservas.length === 0) {
+                estado.textContent = "Aún no tienes reservas confirmadas en tu cuenta.";
+                lista.replaceChildren();
+                return;
+            }
+
+            estado.textContent = `Tienes ${reservas.length} ${reservas.length === 1 ? "reserva registrada" : "reservas registradas"} en tu cuenta.`;
+            const frag = document.createDocumentFragment();
+            for (const r of reservas) {
+                const li = document.createElement("li");
+                li.className = "reserva-api-item";
+                const titulo = mapaTitulos.get(r.paqueteId) || `Paquete #${r.paqueteId}`;
+                li.innerHTML =
+                    `<div class="reserva-api-cabecera"><strong></strong><span class="reserva-api-estado"></span></div>` +
+                    `<p class="reserva-api-detalle"></p>` +
+                    `<p class="reserva-api-total"></p>`;
+                li.querySelector("strong").textContent = `Reserva #${r.id} · ${titulo}`;
+                li.querySelector(".reserva-api-estado").textContent = r.estado || "PENDIENTE";
+                li.querySelector(".reserva-api-detalle").textContent =
+                    `Del ${r.fechaInicioViaje} al ${r.fechaFinViaje} · ${r.cantidadViajeros} ${r.cantidadViajeros === 1 ? "viajero" : "viajeros"}`;
+                li.querySelector(".reserva-api-total").textContent = `Total: ${formatoPrecio(r.totalPagar)} COP`;
+                frag.append(li);
+            }
+            lista.replaceChildren(frag);
+        } catch (error) {
+            estado.textContent = error?.message || "No se pudieron consultar tus reservas.";
+        } finally {
+            cargandoReservas = false;
+        }
+    }
+
+    async function confirmarReservaEnApi() {
+        const boton = obtener("confirmarReserva");
+        const estado = obtener("estadoConfirmacionReserva");
+        if (!boton || !estado) return;
+
+        if (!cargarCarrito() || carrito.length === 0) return;
+
+        if (!window.leerToken()) {
+            estado.textContent = "Inicia sesión para registrar tu reserva en el servidor.";
+            estado.dataset.error = "true";
+            return;
+        }
+
+        const hoy = hoyIso();
+        for (const item of carrito) {
+            if (!item.fecha || item.fecha < hoy) {
+                estado.textContent = `Elige una fecha de salida hoy o futura para «${item.nombre}».`;
+                estado.dataset.error = "true";
+                return;
+            }
+        }
+
+        const textoOriginal = boton.textContent;
+        boton.disabled = true;
+        boton.textContent = "Confirmando reserva...";
+        estado.textContent = "";
+        estado.dataset.error = "false";
+
+        try {
+            const creadas = [];
+            for (const item of carrito) {
+                const res = await window.pedirApi("/api/reservas", {
+                    metodo: "POST",
+                    cuerpo: {
+                        paqueteId: item.paqueteId,
+                        fechaInicioViaje: item.fecha,
+                        cantidadViajeros: item.personas
+                    }
+                });
+                creadas.push(res);
+            }
+
+            guardarCarrito([]);
+            mostrarAviso(`¡Listo! Se ${creadas.length === 1 ? "registró 1 reserva" : "registraron " + creadas.length + " reservas"} en tu cuenta.`);
+            await cargarReservasConfirmadas();
+        } catch (error) {
+            estado.textContent = error?.message || "No se pudo registrar la reserva.";
+            estado.dataset.error = "true";
+        } finally {
+            boton.disabled = false;
+            boton.textContent = textoOriginal;
+        }
+    }
+
     document.addEventListener("click", (evento) => {
         const agregar = evento.target.closest(".btn-agregar");
         if (agregar) { agregarDestino(agregar); return; }
@@ -356,6 +458,7 @@
         if (accion) { cambiarItem(accion, accion.dataset.accion); return; }
         if (evento.target.closest("#vaciarViaje")) vaciarCarrito(false);
         if (evento.target.closest("#vaciarReserva")) vaciarCarrito(true);
+        if (evento.target.closest("#confirmarReserva")) confirmarReservaEnApi();
     });
     document.addEventListener("change", (evento) => {
         if (evento.target.matches(".campo-viaje-fecha")) cambiarItem(evento.target, "fecha");
@@ -374,13 +477,15 @@
         });
     }
     window.addEventListener("storage", (evento) => {
-        if (evento.key === claveCarrito || evento.key === claveDestinos || evento.key === null) refrescarCarrito();
+        if (evento.key === claveCarrito || evento.key === null) refrescarCarrito();
     });
     window.addEventListener("pageshow", (evento) => {
         if (evento.persisted) refrescarCarrito();
     });
+    document.addEventListener("cambioDeSesion", cargarReservasConfirmadas);
 
+    window.refrescarBotonesCarrito = dibujarCarrito;
     refrescarCarrito();
-    // Por si el carrito guardado no se pudo leer y no se dibujó: los íconos fijos de la página igual se muestran.
+    cargarReservasConfirmadas();
     dibujarIconos();
 })();
