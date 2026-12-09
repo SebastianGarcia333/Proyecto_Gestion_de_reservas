@@ -372,6 +372,7 @@
 
         try {
             await window.pedirApi(`/api/reservas/${reservaId}/cancelar`, { metodo: "PATCH" });
+            if (typeof window.invalidarCacheCatalogo === "function") window.invalidarCacheCatalogo();
             if (aviso) {
                 aviso.textContent = `Reserva #${reservaId} cancelada. Los cupos volvieron a estar disponibles.`;
                 aviso.dataset.error = "false";
@@ -535,6 +536,7 @@
             }
 
             guardarCarrito([]);
+            if (typeof window.invalidarCacheCatalogo === "function") window.invalidarCacheCatalogo();
             mostrarAviso(`¡Listo! Se ${creadas.length === 1 ? "registró 1 reserva" : "registraron " + creadas.length + " reservas"} en tu cuenta.`);
             await cargarReservasConfirmadas();
         } catch (error) {

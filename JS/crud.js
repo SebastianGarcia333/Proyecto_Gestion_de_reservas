@@ -317,6 +317,7 @@ async function guardar(evento) {
             mostrarMensaje("Cambios guardados correctamente.");
         }
 
+        if (typeof window.invalidarCacheCatalogo === "function") window.invalidarCacheCatalogo();
         reiniciarFormulario();
         await cargarDesdeApi();
     } catch (error) {
@@ -387,6 +388,7 @@ async function confirmarEliminacion() {
 
     try {
         await window.pedirApi(`/api/paquetes/${Number(id)}`, { metodo: "DELETE" });
+        if (typeof window.invalidarCacheCatalogo === "function") window.invalidarCacheCatalogo();
         if (obtener("idEditando").value === String(id)) reiniciarFormulario();
         await cargarDesdeApi();
         mostrarMensaje("Paquete eliminado correctamente.");
@@ -509,6 +511,7 @@ async function cambiarEstadoReservaAdmin(reservaId, accion, boton) {
 
     try {
         await window.pedirApi(`/api/reservas/${reservaId}/${accion}`, { metodo: "PATCH" });
+        if (typeof window.invalidarCacheCatalogo === "function") window.invalidarCacheCatalogo();
         mostrarMensajeReservas(
             accion === "confirmar"
                 ? `Reserva #${reservaId} confirmada.`

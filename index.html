@@ -29,7 +29,6 @@
     <header class="custom-header sticky-top">
         <nav class="navbar navbar-expand-xl navbar-dark p-0" aria-label="Principal">
             <div class="envoltura">
-                <img class="avion-navbar" src="Img/5731625.png" alt="" aria-hidden="true" width="50" height="50">
                 <a class="navbar-brand custom-brand me-xl-4" href="index.html"><img src="Img/logo.png"
                         alt="Pasión Viajera, agencia de viajes" class="logo-marca" width="200" height="50"></a>
 
@@ -291,6 +290,24 @@
                             los destinos</button>
                     </p>
 
+                </div>
+
+                <div class="cargador-vuelo" id="cargadorInicio" role="status" aria-live="polite" hidden>
+                    <div class="cargador-pista" aria-hidden="true">
+                        <span class="cargador-punto-inicio"></span>
+                        <span class="cargador-punto-fin"></span>
+                        <span class="cargador-linea-base"></span>
+                        <span class="cargador-estela"></span>
+                        <div class="cargador-avion-carril">
+                            <img class="cargador-avion-img" src="Img/5731625.png" alt="" width="54" height="54">
+                        </div>
+                    </div>
+                    <p class="cargador-mensaje" id="mensajeCargadorInicio">Cargando destinos...</p>
+                </div>
+
+                <div class="catalogo-error" id="inicioError" role="alert" hidden>
+                    <p id="inicioErrorTexto"></p>
+                    <button type="button" class="btn-reintentar" id="inicioReintentar">Volver a intentar</button>
                 </div>
 
                 <!-- Los destinos destacados se cargan dinámicamente desde GET /api/paquetes (JS/inicio.js). -->

@@ -7,9 +7,16 @@
     const botones = filtros.querySelectorAll("[data-filtro]");
     const resultados = document.getElementById("catalogoResultados");
     const vacio = document.getElementById("catalogoVacio");
-    const aviso = document.getElementById("catalogoAviso");
+    const cargadorEl = document.getElementById("cargadorCatalogo");
+    const mensajeCargadorEl = document.getElementById("mensajeCargadorCatalogo");
+    const errorBox = document.getElementById("catalogoError");
+    const errorTexto = document.getElementById("catalogoErrorTexto");
+    const btnReintentar = document.getElementById("catalogoReintentar");
     const grid = document.getElementById("destinosGrid");
+    const cargadorVuelo = window.controlarCargadorVuelo(cargadorEl, mensajeCargadorEl);
     let categoriaActual = "todos";
+    let firmaRenderizada = "";
+    let cargandoAhora = false;
 
     function crearCard(paquete, destino) {
         const categoria = window.extraerCategoria(destino?.descripcion);
@@ -49,54 +56,85 @@
         return tarjeta;
     }
 
-    async function cargarDestinosDesdeApi() {
-        aviso.textContent = "Cargando catálogo desde el servidor...";
-        aviso.hidden = false;
+    function pintarCatalogo(paquetes, destinos) {
+        const nuevaFirma = JSON.stringify([paquetes, destinos]);
+        if (nuevaFirma === firmaRenderizada && grid.querySelector(".destino-card")) {
+            return;
+        }
+        firmaRenderizada = nuevaFirma;
 
-        try {
-            const [paquetes, destinos] = await Promise.all([
-                window.pedirApi("/api/paquetes", { conAuth: false }),
-                window.pedirApi("/api/destinos", { conAuth: false }).catch(() => [])
-            ]);
-
-            if (!Array.isArray(paquetes)) throw new Error("Respuesta inválida del catálogo.");
-
-            const mapaDestinos = new Map();
-            if (Array.isArray(destinos)) {
-                for (const d of destinos) mapaDestinos.set(d.id, d);
-            }
-
-            const fragmento = document.createDocumentFragment();
-            for (const p of paquetes) {
-                fragmento.append(crearCard(p, mapaDestinos.get(p.destinoId)));
-            }
-            grid.replaceChildren(fragmento);
-            aviso.hidden = true;
-
-            if (window.lucide) lucide.createIcons({ root: grid });
-            if (typeof window.refrescarBotonesCarrito === "function") window.refrescarBotonesCarrito();
-        } catch (error) {
-            aviso.textContent = error?.message || "No se pudo cargar el catálogo desde el servidor.";
-            aviso.hidden = false;
+        const mapaDestinos = new Map();
+        if (Array.isArray(destinos)) {
+            for (const d of destinos) mapaDestinos.set(d.id, d);
         }
 
+        const fragmento = document.createDocumentFragment();
+        for (const p of paquetes) {
+            fragmento.append(crearCard(p, mapaDestinos.get(p.destinoId)));
+        }
+        grid.replaceChildren(fragmento);
+
+        if (window.lucide) lucide.createIcons({ root: grid });
+        if (typeof window.refrescarBotonesCarrito === "function") window.refrescarBotonesCarrito();
         filtrar(categoriaActual);
+    }
+
+    async function cargarDestinosDesdeApi({ ignorarCache = false } = {}) {
+        if (errorBox) errorBox.hidden = true;
+        vacio.hidden = true;
+
+        const cache = !ignorarCache && typeof window.leerCacheCatalogo === "function"
+            ? window.leerCacheCatalogo()
+            : null;
+
+        if (cache) {
+            cargandoAhora = false;
+            cargadorVuelo.ocultar();
+            pintarCatalogo(cache.paquetes, cache.destinos);
+            window.cargarCatalogoApi()
+                .then((datos) => pintarCatalogo(datos.paquetes, datos.destinos))
+                .catch(() => {});
+            return;
+        }
+
+        cargandoAhora = true;
+        resultados.textContent = "Cargando destinos...";
+        grid.replaceChildren(window.crearSkeletonsDestino(3));
+        cargadorVuelo.mostrar();
+
+        try {
+            const { paquetes, destinos } = await window.cargarCatalogoApi();
+            cargandoAhora = false;
+            cargadorVuelo.ocultar();
+            pintarCatalogo(paquetes, destinos);
+        } catch (error) {
+            cargandoAhora = false;
+            cargadorVuelo.ocultar();
+            grid.replaceChildren();
+            resultados.textContent = "Sin conexión";
+            if (errorTexto) {
+                errorTexto.textContent = error?.message || "No pudimos cargar los destinos en este momento.";
+            }
+            if (errorBox) errorBox.hidden = false;
+            vacio.hidden = true;
+        }
     }
 
     function filtrar(categoria) {
         categoriaActual = categoria;
-        let cantidad = 0;
-
-        catalogo.querySelectorAll(".destino-card").forEach((tarjeta) => {
-            const visible = categoria === "todos" || tarjeta.dataset.categoria === categoria;
-            tarjeta.hidden = !visible;
-            if (visible) cantidad++;
-        });
-
         botones.forEach((boton) => {
             const seleccionado = boton.dataset.filtro === categoria;
             boton.setAttribute("aria-pressed", String(seleccionado));
             boton.classList.toggle("activo", seleccionado);
+        });
+
+        if (cargandoAhora || (errorBox && !errorBox.hidden)) return;
+
+        let cantidad = 0;
+        catalogo.querySelectorAll(".destino-card").forEach((tarjeta) => {
+            const visible = categoria === "todos" || tarjeta.dataset.categoria === categoria;
+            tarjeta.hidden = !visible;
+            if (visible) cantidad++;
         });
 
         const detalle = categoria === "todos" ? "para descubrir" : `de ${categoria.toLowerCase()}`;
@@ -107,6 +145,10 @@
     botones.forEach((boton) => {
         boton.addEventListener("click", () => filtrar(boton.dataset.filtro));
     });
+
+    if (btnReintentar) {
+        btnReintentar.addEventListener("click", () => cargarDestinosDesdeApi({ ignorarCache: true }));
+    }
 
     const verTodos = document.getElementById("catalogoVerTodos");
     if (verTodos) {
