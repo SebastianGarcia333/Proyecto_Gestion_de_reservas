@@ -20,9 +20,18 @@ const aumentarControles = document.querySelectorAll('.filtroCatalogo-control[dat
 const botonBuscar = document.getElementById("botonBuscar");
 const seccionDestinos = document.getElementById("destinos");
 const destinosGrid = document.getElementById("destinosGrid");
+const cargadorInicioEl = document.getElementById("cargadorInicio");
+const mensajeCargadorInicioEl = document.getElementById("mensajeCargadorInicio");
+const inicioError = document.getElementById("inicioError");
+const inicioErrorTexto = document.getElementById("inicioErrorTexto");
+const inicioReintentar = document.getElementById("inicioReintentar");
 const mensajeFiltro = document.getElementById("destinosFiltro");
 const textoMensajeFiltro = document.getElementById("destinosFiltroTexto");
 const botonLimpiarFiltro = document.getElementById("destinosFiltroLimpiar");
+const cargadorInicio = typeof window.controlarCargadorVuelo === "function"
+    ? window.controlarCargadorVuelo(cargadorInicioEl, mensajeCargadorInicioEl)
+    : { mostrar() {}, ocultar() {} };
+let firmaDestacados = "";
 
 let adultos = 1;
 let ninos = 0;
@@ -187,48 +196,83 @@ function crearTarjetaInicio(paquete, destino) {
     return tarjeta;
 }
 
-async function cargarDestinosDestacados() {
-    if (!destinosGrid || typeof window.pedirApi !== "function") return;
-    try {
-        const [paquetes, destinos] = await Promise.all([
-            window.pedirApi("/api/paquetes", { conAuth: false }),
-            window.pedirApi("/api/destinos", { conAuth: false }).catch(() => [])
-        ]);
+function pintarDestinosDestacados(paquetes, destinos) {
+    if (!Array.isArray(paquetes) || paquetes.length === 0) return;
 
-        if (!Array.isArray(paquetes) || paquetes.length === 0) return;
-
-        const mapaDestinos = new Map();
-        if (Array.isArray(destinos)) {
-            for (const d of destinos) mapaDestinos.set(d.id, d);
-        }
-
-        const destacados = paquetes.slice(0, 4);
-        const fragCards = document.createDocumentFragment();
-        const fragOpciones = document.createDocumentFragment();
-
-        for (const p of destacados) {
-            const dest = mapaDestinos.get(p.destinoId);
-            fragCards.append(crearTarjetaInicio(p, dest));
-
-            const btn = document.createElement("button");
-            btn.className = "filtroCatalogo-destino";
-            btn.type = "button";
-            btn.dataset.destino = p.nombreDestino || p.titulo;
-            btn.innerHTML = '<img alt="" width="68" height="52" loading="lazy"><span></span>';
-            const img = btn.querySelector("img");
-            img.src = p.imagenUrl || dest?.imagenUrl || "Img/Paisaje.jpg";
-            img.addEventListener("error", () => { img.src = "Img/Paisaje.jpg"; }, { once: true });
-            btn.querySelector("span").textContent = p.titulo;
-            fragOpciones.append(btn);
-        }
-
-        destinosGrid.replaceChildren(fragCards);
-        if (destinoMenu) destinoMenu.replaceChildren(fragOpciones);
-        if (window.lucide) lucide.createIcons({ root: destinosGrid });
-        if (typeof window.refrescarBotonesCarrito === "function") window.refrescarBotonesCarrito();
-    } catch {
-        // Conserva las tarjetas iniciales del HTML si la API aun esta despertando.
+    const destacados = paquetes.slice(0, 4);
+    const nuevaFirma = JSON.stringify([destacados, destinos]);
+    if (nuevaFirma === firmaDestacados && destinosGrid.querySelector(".destino-card")) {
+        return;
     }
+    firmaDestacados = nuevaFirma;
+
+    const mapaDestinos = new Map();
+    if (Array.isArray(destinos)) {
+        for (const d of destinos) mapaDestinos.set(d.id, d);
+    }
+
+    const fragCards = document.createDocumentFragment();
+    const fragOpciones = document.createDocumentFragment();
+
+    for (const p of destacados) {
+        const dest = mapaDestinos.get(p.destinoId);
+        fragCards.append(crearTarjetaInicio(p, dest));
+
+        const btn = document.createElement("button");
+        btn.className = "filtroCatalogo-destino";
+        btn.type = "button";
+        btn.dataset.destino = p.nombreDestino || p.titulo;
+        btn.innerHTML = '<img alt="" width="68" height="52" loading="lazy"><span></span>';
+        const img = btn.querySelector("img");
+        img.src = p.imagenUrl || dest?.imagenUrl || "Img/Paisaje.jpg";
+        img.addEventListener("error", () => { img.src = "Img/Paisaje.jpg"; }, { once: true });
+        btn.querySelector("span").textContent = p.titulo;
+        fragOpciones.append(btn);
+    }
+
+    destinosGrid.replaceChildren(fragCards);
+    if (destinoMenu) destinoMenu.replaceChildren(fragOpciones);
+    if (window.lucide) lucide.createIcons({ root: destinosGrid });
+    if (typeof window.refrescarBotonesCarrito === "function") window.refrescarBotonesCarrito();
+    if (destinoElegido) mostrarDestinos(destinoElegido);
+}
+
+async function cargarDestinosDestacados({ ignorarCache = false } = {}) {
+    if (!destinosGrid || typeof window.cargarCatalogoApi !== "function") return;
+    if (inicioError) inicioError.hidden = true;
+
+    const cache = !ignorarCache && typeof window.leerCacheCatalogo === "function"
+        ? window.leerCacheCatalogo()
+        : null;
+
+    if (cache) {
+        cargadorInicio.ocultar();
+        pintarDestinosDestacados(cache.paquetes, cache.destinos);
+        window.cargarCatalogoApi()
+            .then((datos) => pintarDestinosDestacados(datos.paquetes, datos.destinos))
+            .catch(() => {});
+        return;
+    }
+
+    destinosGrid.replaceChildren(window.crearSkeletonsDestino(4));
+    cargadorInicio.mostrar();
+
+    try {
+        const { paquetes, destinos } = await window.cargarCatalogoApi();
+        cargadorInicio.ocultar();
+        pintarDestinosDestacados(paquetes, destinos);
+    } catch (error) {
+        cargadorInicio.ocultar();
+        destinosGrid.replaceChildren();
+        if (inicioErrorTexto) {
+            inicioErrorTexto.textContent = error?.message || "No pudimos cargar los destinos en este momento.";
+        }
+        if (inicioError) inicioError.hidden = false;
+    }
+}
+
+if (inicioReintentar) {
+    inicioReintentar.addEventListener("click", () => cargarDestinosDestacados({ ignorarCache: true }));
 }
 
 if (botonBuscar) {

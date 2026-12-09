@@ -8,6 +8,7 @@
     border: 1px solid var(--linea);
     border-radius: 18px;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    animation: aparecerDestino 0.32s ease-out both;
 }
 
 .destinos .destino-card:hover,
@@ -73,8 +74,311 @@
     display: none;
 }
 
+/* Cargador de vuelo compartido por Inicio y Catálogo mientras responde el backend */
+.cargador-vuelo {
+    margin-bottom: 2rem;
+    padding: 1.4rem 1.75rem 1.55rem;
+    background-color: var(--papel);
+    border: 1px solid var(--linea);
+    border-radius: 18px;
+}
+
+.cargador-vuelo[hidden],
+.catalogo-error[hidden] {
+    display: none;
+}
+
+.cargador-pista {
+    position: relative;
+    height: 60px;
+    overflow: hidden;
+}
+
+.cargador-linea-base {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    top: 32px;
+    height: 2px;
+    background: repeating-linear-gradient(
+        to right,
+        rgba(18, 33, 46, 0.16) 0 8px,
+        transparent 8px 15px
+    );
+}
+
+.cargador-estela {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    top: 32px;
+    height: 2px;
+    transform-origin: left center;
+    background: repeating-linear-gradient(
+        to right,
+        rgba(48, 112, 130, 0.82) 0 8px,
+        transparent 8px 15px
+    );
+    animation: estelaVuelo 5.4s linear infinite;
+}
+
+.cargador-punto-inicio,
+.cargador-punto-fin {
+    position: absolute;
+    top: 27px;
+    z-index: 2;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+}
+
+.cargador-punto-inicio {
+    left: 6px;
+    background-color: var(--azul-petroleo);
+    box-shadow: 0 0 0 3px rgba(48, 112, 130, 0.18);
+}
+
+.cargador-punto-fin {
+    right: 6px;
+    background-color: var(--naranja);
+    box-shadow: 0 0 0 3px rgba(234, 153, 64, 0.22);
+}
+
+.cargador-avion-carril {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    animation: vueloRecto 5.4s linear infinite;
+}
+
+.cargador-avion-img {
+    position: absolute;
+    left: 0;
+    top: 3px;
+    width: 54px;
+    height: 54px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 8px rgba(18, 33, 46, 0.14));
+}
+
+.cargador-mensaje {
+    margin: 0.65rem 0 0;
+    text-align: center;
+    font-family: var(--fuente-titulos);
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--azul-oscuro);
+    transition: opacity 0.28s ease;
+}
+
+.cargador-mensaje.cambiando {
+    opacity: 0;
+}
+
+/* Tarjetas skeleton mientras cargan los destinos */
+.destinos .destino-skeleton {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--papel);
+    border: 1px solid var(--linea);
+    border-radius: 18px;
+}
+
+.skeleton-bloque {
+    background: linear-gradient(
+        90deg,
+        rgba(18, 33, 46, 0.07) 25%,
+        rgba(255, 255, 255, 0.72) 50%,
+        rgba(18, 33, 46, 0.07) 75%
+    );
+    background-size: 220% 100%;
+    animation: brilloSkeleton 1.6s ease-in-out infinite;
+}
+
+.skeleton-foto {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+}
+
+.skeleton-cuerpo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1.5rem;
+}
+
+.skeleton-linea {
+    height: 0.85rem;
+    border-radius: 999px;
+}
+
+.skeleton-linea--categoria {
+    width: 34%;
+    height: 0.75rem;
+}
+
+.skeleton-linea--titulo {
+    width: 78%;
+    height: 1.35rem;
+    border-radius: 8px;
+}
+
+.skeleton-linea--detalle {
+    width: 100%;
+}
+
+.skeleton-linea--detalle-corta {
+    width: 66%;
+    margin-bottom: 0.6rem;
+}
+
+.skeleton-linea--precio {
+    width: 48%;
+    height: 1.25rem;
+    border-radius: 8px;
+}
+
+.skeleton-linea--boton {
+    width: 100%;
+    height: 44px;
+    border-radius: 10px;
+}
+
+/* Error real con botón de reintento */
+.catalogo-error {
+    margin-bottom: 2rem;
+    padding: 1.75rem;
+    text-align: center;
+    background-color: rgba(155, 44, 31, 0.06);
+    border: 1px solid rgba(155, 44, 31, 0.24);
+    border-radius: 18px;
+}
+
+.catalogo-error p {
+    margin: 0 0 1rem;
+    color: var(--error);
+    font-weight: 500;
+}
+
+.btn-reintentar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.65rem 1.35rem;
+    border: 0;
+    border-radius: 10px;
+    background-color: var(--azul-oscuro);
+    color: var(--blanco);
+    font-family: var(--fuente-texto);
+    font-size: 0.92rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-reintentar:hover,
+.btn-reintentar:focus-visible {
+    background-color: var(--naranja);
+    color: var(--azul-oscuro);
+}
+
+@keyframes vueloRecto {
+    0% {
+        transform: translateX(-56px);
+        opacity: 0;
+    }
+
+    8% {
+        opacity: 1;
+    }
+
+    86% {
+        opacity: 1;
+    }
+
+    96%,
+    100% {
+        transform: translateX(calc(100% - 10px));
+        opacity: 0;
+    }
+}
+
+@keyframes estelaVuelo {
+    0% {
+        transform: scaleX(0);
+        opacity: 0;
+    }
+
+    8% {
+        opacity: 1;
+    }
+
+    86% {
+        opacity: 1;
+    }
+
+    96%,
+    100% {
+        transform: scaleX(1);
+        opacity: 0;
+    }
+}
+
+@keyframes brilloSkeleton {
+    0% {
+        background-position: -220% 0;
+    }
+
+    100% {
+        background-position: 220% 0;
+    }
+}
+
+@keyframes aparecerDestino {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cargador-avion-carril,
+    .cargador-estela,
+    .skeleton-bloque,
+    .destinos .destino-card {
+        animation: none;
+    }
+
+    .cargador-avion-carril {
+        transform: translateX(46%);
+        opacity: 1;
+    }
+
+    .cargador-estela {
+        transform: scaleX(0.46);
+        opacity: 0.78;
+    }
+}
+
 @media (max-width: 575.98px) {
-    .destinos .destino-cuerpo {
+    .destinos .destino-cuerpo,
+    .skeleton-cuerpo {
         padding: 1.25rem;
+    }
+
+    .cargador-vuelo {
+        padding: 1.15rem 1.2rem 1.25rem;
+    }
+
+    .cargador-mensaje {
+        font-size: 1.12rem;
     }
 }

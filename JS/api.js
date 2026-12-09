@@ -1,7 +1,15 @@
 // Cliente HTTP centralizado (fetch) y manejo de sesion JWT para Pasion Viajera.
 (() => {
     const CLAVE_SESION = "pasionViajera_sesion";
+    const CLAVE_CATALOGO = "pasionViajera_catalogo_v1";
     const CATEGORIAS_VALIDAS = ["Playa", "Ciudad", "Montaña", "Naturaleza", "Cultura"];
+    const FRASES_CARGA_DESTINOS = [
+        "Cargando destinos...",
+        "Preparando tu catálogo de Colombia...",
+        "Buscando experiencias disponibles...",
+        "Casi listo para tu próximo viaje..."
+    ];
+    let promesaCatalogoEnVuelo = null;
 
     class ErrorApi extends Error {
         constructor(status, mensaje, campos = {}) {
@@ -59,7 +67,7 @@
         } catch {
             throw new ErrorApi(
                 0,
-                "No se pudo conectar con la API. Puede estar despertando en Render (tarda hasta un minuto) o sin conexión."
+                "No pudimos conectar en este momento. Intenta de nuevo en unos segundos."
             );
         }
 
@@ -106,6 +114,123 @@
         return { texto: "Pendiente", clase: "estado-pendiente" };
     }
 
+    function leerCacheCatalogo() {
+        try {
+            const raw = sessionStorage.getItem(CLAVE_CATALOGO);
+            if (!raw) return null;
+            const datos = JSON.parse(raw);
+            if (!Array.isArray(datos?.paquetes) || datos.paquetes.length === 0) return null;
+            return {
+                paquetes: datos.paquetes,
+                destinos: Array.isArray(datos.destinos) ? datos.destinos : []
+            };
+        } catch {
+            return null;
+        }
+    }
+
+    function guardarCacheCatalogo(paquetes, destinos) {
+        try {
+            sessionStorage.setItem(
+                CLAVE_CATALOGO,
+                JSON.stringify({
+                    paquetes,
+                    destinos: Array.isArray(destinos) ? destinos : [],
+                    guardadoEn: Date.now()
+                })
+            );
+        } catch {
+            // Ignora errores de cuota o modo privado sin afectar la vista.
+        }
+    }
+
+    function invalidarCacheCatalogo() {
+        try {
+            sessionStorage.removeItem(CLAVE_CATALOGO);
+        } catch {
+            // Sin impacto si sessionStorage no esta disponible.
+        }
+    }
+
+    async function cargarCatalogoApi() {
+        if (!promesaCatalogoEnVuelo) {
+            promesaCatalogoEnVuelo = Promise.all([
+                pedirApi("/api/paquetes", { conAuth: false }),
+                pedirApi("/api/destinos", { conAuth: false }).catch(() => [])
+            ]).then(([paquetes, destinos]) => {
+                if (!Array.isArray(paquetes)) {
+                    throw new Error("No pudimos leer los destinos disponibles.");
+                }
+                const listaDestinos = Array.isArray(destinos) ? destinos : [];
+                guardarCacheCatalogo(paquetes, listaDestinos);
+                return { paquetes, destinos: listaDestinos };
+            }).finally(() => {
+                promesaCatalogoEnVuelo = null;
+            });
+        }
+        return promesaCatalogoEnVuelo;
+    }
+
+    function crearSkeletonsDestino(cantidad = 3) {
+        const fragmento = document.createDocumentFragment();
+        for (let i = 0; i < cantidad; i++) {
+            const card = document.createElement("article");
+            card.className = "destino-skeleton";
+            card.setAttribute("aria-hidden", "true");
+            card.innerHTML =
+                '<div class="skeleton-bloque skeleton-foto"></div>' +
+                '<div class="skeleton-cuerpo">' +
+                '<span class="skeleton-bloque skeleton-linea skeleton-linea--categoria"></span>' +
+                '<span class="skeleton-bloque skeleton-linea skeleton-linea--titulo"></span>' +
+                '<span class="skeleton-bloque skeleton-linea skeleton-linea--detalle"></span>' +
+                '<span class="skeleton-bloque skeleton-linea skeleton-linea--detalle-corta"></span>' +
+                '<span class="skeleton-bloque skeleton-linea skeleton-linea--precio"></span>' +
+                '<span class="skeleton-bloque skeleton-linea skeleton-linea--boton"></span>' +
+                "</div>";
+            fragmento.append(card);
+        }
+        return fragmento;
+    }
+
+    function controlarCargadorVuelo(contenedor, elementoMensaje, frases = FRASES_CARGA_DESTINOS) {
+        let intervalo = null;
+        let cambioTexto = null;
+        let indice = 0;
+
+        function detener() {
+            clearInterval(intervalo);
+            clearTimeout(cambioTexto);
+            intervalo = null;
+            cambioTexto = null;
+            if (elementoMensaje) elementoMensaje.classList.remove("cambiando");
+        }
+
+        return {
+            mostrar() {
+                detener();
+                if (!contenedor) return;
+                indice = 0;
+                if (elementoMensaje) elementoMensaje.textContent = frases[0];
+                contenedor.hidden = false;
+
+                if (elementoMensaje && frases.length > 1) {
+                    intervalo = setInterval(() => {
+                        elementoMensaje.classList.add("cambiando");
+                        cambioTexto = setTimeout(() => {
+                            indice = (indice + 1) % frases.length;
+                            elementoMensaje.textContent = frases[indice];
+                            elementoMensaje.classList.remove("cambiando");
+                        }, 280);
+                    }, 2800);
+                }
+            },
+            ocultar() {
+                detener();
+                if (contenedor) contenedor.hidden = true;
+            }
+        };
+    }
+
     window.CLAVE_SESION_PV = CLAVE_SESION;
     window.CATEGORIAS_PV = CATEGORIAS_VALIDAS;
     window.ErrorApi = ErrorApi;
@@ -117,4 +242,9 @@
     window.extraerCategoria = extraerCategoria;
     window.formatearFechaHumana = formatearFechaHumana;
     window.etiquetaEstadoReserva = etiquetaEstadoReserva;
+    window.leerCacheCatalogo = leerCacheCatalogo;
+    window.invalidarCacheCatalogo = invalidarCacheCatalogo;
+    window.cargarCatalogoApi = cargarCatalogoApi;
+    window.crearSkeletonsDestino = crearSkeletonsDestino;
+    window.controlarCargadorVuelo = controlarCargadorVuelo;
 })();
