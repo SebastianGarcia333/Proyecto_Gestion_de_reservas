@@ -582,3 +582,122 @@
     border-radius: 12px;
     background: var(--azul-petroleo) center / cover no-repeat;
 }
+
+/* Sección de gestión de reservas de clientes */
+.admin-reservas {
+    padding-top: 0;
+}
+
+.admin-reservas .envoltura {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.admin-reservas-encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+    padding-top: 2rem;
+    border-top: 1px solid rgba(18, 33, 46, 0.14);
+}
+
+.admin-reservas-encabezado h2 {
+    margin: 0 0 0.25rem;
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+}
+
+.admin-reservas-resumen {
+    margin: 0;
+    color: var(--texto-suave);
+    font-size: 0.9rem;
+}
+
+.admin-reservas-aviso {
+    margin: 0;
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: #0f5d56;
+}
+
+.admin-reservas-aviso[data-error="true"] {
+    color: var(--error);
+}
+
+.estado-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.22rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+
+.estado-pendiente {
+    background-color: rgba(234, 153, 64, 0.18);
+    color: #8f4f08;
+}
+
+.estado-confirmada {
+    background-color: rgba(15, 118, 110, 0.14);
+    color: #0f5d56;
+}
+
+.estado-cancelada {
+    background-color: rgba(180, 35, 24, 0.12);
+    color: #9b1c1c;
+}
+
+.btn-reserva-admin {
+    padding: 0.42rem 0.75rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-reserva-confirmar {
+    border: 1px solid rgba(15, 118, 110, 0.35);
+    background-color: rgba(15, 118, 110, 0.1);
+    color: #0f5d56;
+}
+
+.btn-reserva-confirmar:hover {
+    background-color: rgba(15, 118, 110, 0.18);
+}
+
+.btn-reserva-cancelar {
+    border: 1px solid rgba(180, 35, 24, 0.32);
+    background-color: transparent;
+    color: #9b1c1c;
+}
+
+.btn-reserva-cancelar:hover {
+    background-color: rgba(180, 35, 24, 0.08);
+}
+
+.btn-reserva-admin:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+.sin-acciones {
+    color: var(--texto-suave);
+    font-size: 0.85rem;
+}
+
+@media (max-width: 720px) {
+    .tabla-reservas-admin tbody tr {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: none;
+    }
+
+    .tabla-reservas-admin tbody td {
+        grid-area: auto !important;
+    }
+}

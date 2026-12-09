@@ -311,6 +311,11 @@
 
         document.getElementById("formContacto").addEventListener("submit", enviarFormulario);
 
+        const asuntoInicial = new URLSearchParams(location.search).get("asunto");
+        if (asuntoInicial) {
+            document.getElementById("destino").value = asuntoInicial;
+        }
+
         const usarDatos = document.getElementById("usarDatosCuenta");
         const estadoDatos = document.getElementById("estadoDatosCuenta");
         let correoAutocompletado = null;

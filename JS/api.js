@@ -87,6 +87,25 @@
         return encontrada || CATEGORIAS_VALIDAS[3];
     }
 
+    const formatoFechaEs = new Intl.DateTimeFormat("es-CO", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+    });
+
+    function formatearFechaHumana(isoDate) {
+        if (typeof isoDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || "";
+        const [anio, mes, dia] = isoDate.split("-").map(Number);
+        return formatoFechaEs.format(new Date(anio, mes - 1, dia));
+    }
+
+    function etiquetaEstadoReserva(estado) {
+        const normalizado = String(estado || "PENDIENTE").toUpperCase();
+        if (normalizado === "CONFIRMADA") return { texto: "Confirmada", clase: "estado-confirmada" };
+        if (normalizado === "CANCELADA") return { texto: "Cancelada", clase: "estado-cancelada" };
+        return { texto: "Pendiente", clase: "estado-pendiente" };
+    }
+
     window.CLAVE_SESION_PV = CLAVE_SESION;
     window.CATEGORIAS_PV = CATEGORIAS_VALIDAS;
     window.ErrorApi = ErrorApi;
@@ -96,4 +115,6 @@
     window.cerrarSesion = cerrarSesion;
     window.pedirApi = pedirApi;
     window.extraerCategoria = extraerCategoria;
+    window.formatearFechaHumana = formatearFechaHumana;
+    window.etiquetaEstadoReserva = etiquetaEstadoReserva;
 })();

@@ -276,62 +276,210 @@
 }
 
 .reservas-confirmadas {
-    margin-top: 2.75rem;
-    padding: 1.5rem;
+    margin-top: 2rem;
+    padding: 1.75rem;
     border: 1px solid var(--linea);
+    border-top: 3px solid var(--azul-oscuro);
     border-radius: 12px;
     background-color: var(--papel);
 }
 
+.reservas-confirmadas .reservas-encabezado {
+    margin-bottom: 0.5rem;
+}
+
 .reservas-confirmadas h2 {
-    font-size: 1.45rem;
-    margin-bottom: 0.35rem;
+    font-size: 1.5rem;
+    margin: 0;
 }
 
 .reservas-api-lista {
     display: grid;
-    gap: 0.85rem;
+    gap: 1rem;
     margin: 1.25rem 0 0;
     padding: 0;
     list-style: none;
 }
 
 .reserva-api-item {
-    padding: 1rem 1.15rem;
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr) auto;
+    gap: 1rem 1.25rem;
+    align-items: center;
+    padding: 1.15rem;
     border: 1px solid var(--linea);
-    border-radius: 10px;
+    border-radius: 12px;
     background-color: #fff;
 }
 
-.reserva-api-cabecera {
+.reserva-api-foto {
+    width: 112px;
+    height: 92px;
+    border-radius: 10px;
+    object-fit: cover;
+    background-color: var(--beige);
+}
+
+.reserva-api-cuerpo {
+    min-width: 0;
+    display: grid;
+    gap: 0.25rem;
+}
+
+.reserva-api-meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: 0.5rem;
-    margin-bottom: 0.35rem;
-}
-
-.reserva-api-estado {
-    padding: 0.2rem 0.6rem;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    background-color: rgba(18, 33, 46, 0.08);
-    color: var(--azul-oscuro);
-}
-
-.reserva-api-detalle {
-    margin: 0.2rem 0;
-    font-size: 0.85rem;
+    font-size: 0.78rem;
     color: var(--texto-suave);
 }
 
-.reserva-api-total {
-    margin: 0.35rem 0 0;
-    font-size: 0.9rem;
+.reserva-api-titulo {
+    margin: 0.1rem 0 0;
+    font-family: var(--fuente-titulos);
+    font-size: 1.25rem;
+    line-height: 1.2;
+}
+
+.reserva-api-estado {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
     font-weight: 600;
+    letter-spacing: 0.03em;
+}
+
+.estado-pendiente {
+    background-color: rgba(234, 153, 64, 0.18);
+    color: #8f4f08;
+}
+
+.estado-confirmada {
+    background-color: rgba(15, 118, 110, 0.14);
+    color: #0f5d56;
+}
+
+.estado-cancelada {
+    background-color: rgba(180, 35, 24, 0.12);
+    color: #9b1c1c;
+}
+
+.reserva-api-detalle {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--texto-suave);
+}
+
+.reserva-api-desglose {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--texto-suave);
+    font-variant-numeric: tabular-nums;
+}
+
+.reserva-api-lateral {
+    display: grid;
+    justify-items: end;
+    gap: 0.6rem;
+    text-align: right;
+}
+
+.reserva-api-total {
+    margin: 0;
+    font-family: var(--fuente-titulos);
+    font-size: 1.3rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.reserva-api-total span {
+    font-family: var(--fuente-texto);
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--texto-suave);
+}
+
+.reserva-api-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.reserva-btn-consultar,
+.reserva-btn-cancelar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.42rem 0.75rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.reserva-btn-consultar {
+    border: 1px solid var(--linea);
+    background-color: transparent;
+    color: var(--azul-oscuro);
+}
+
+.reserva-btn-consultar:hover {
+    background-color: rgba(18, 33, 46, 0.05);
+}
+
+.reserva-btn-cancelar {
+    border: 1px solid rgba(180, 35, 24, 0.32);
+    background-color: transparent;
+    color: #9b1c1c;
+}
+
+.reserva-btn-cancelar:hover {
+    background-color: rgba(180, 35, 24, 0.08);
+    border-color: rgba(180, 35, 24, 0.55);
+}
+
+.reserva-btn-cancelar:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+.reservas-vacio--compacto {
+    margin-top: 1.5rem;
+    padding-block: 1.75rem;
+}
+
+.reservas-vacio--compacto svg {
+    display: none;
+}
+
+@media (max-width: 767.98px) {
+    .reserva-api-item {
+        grid-template-columns: 84px minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .reserva-api-foto {
+        width: 84px;
+        height: 84px;
+    }
+
+    .reserva-api-lateral {
+        grid-column: 1 / -1;
+        justify-items: start;
+        text-align: left;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--linea);
+    }
+
+    .reserva-api-acciones {
+        justify-content: flex-start;
+    }
 }
 
 /* En tablet y celular el resumen sigue al listado, sin estrechar las tarjetas. */

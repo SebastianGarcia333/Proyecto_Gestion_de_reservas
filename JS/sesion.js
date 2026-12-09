@@ -3,33 +3,40 @@
     const entrar = document.querySelector("a.btn-sesion");
     const menu = document.querySelector(".menu-cuenta");
     const resumen = menu ? menu.querySelector("summary") : null;
+    const ICONO_RESERVAS = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
     const ICONO_ADMIN = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>';
 
     function obtenerSesion() {
         return typeof window.leerSesion === "function" ? window.leerSesion() : null;
     }
 
-    function rutaCrud() {
-        return location.pathname.includes("/HTML/") ? "CRUD.html" : "HTML/CRUD.html";
+    function rutaHtml(archivo) {
+        return location.pathname.includes("/HTML/") ? archivo : "HTML/" + archivo;
     }
 
-    function actualizarEnlaceAdmin(sesion) {
+    function asegurarEnlace(contenedor, clase, href, icono, texto, visible) {
+        const existente = contenedor.querySelector("." + clase);
+        if (visible && !existente) {
+            const enlace = document.createElement("a");
+            enlace.className = "enlace-cuenta " + clase;
+            enlace.href = href;
+            enlace.innerHTML = icono + "<span>" + texto + "</span>";
+            contenedor.insertBefore(enlace, contenedor.querySelector(".cerrar-sesion"));
+        } else if (!visible && existente) {
+            existente.remove();
+        }
+    }
+
+    function actualizarEnlacesCuenta(sesion) {
         if (!menu) return;
         const contenedor = menu.querySelector(".opciones-cuenta");
         if (!contenedor) return;
 
-        const existente = contenedor.querySelector(".enlace-admin-cuenta");
+        const autenticado = Boolean(sesion?.token);
         const esAdmin = Boolean(sesion?.rol && sesion.rol.toLowerCase() === "administrador");
 
-        if (esAdmin && !existente) {
-            const enlace = document.createElement("a");
-            enlace.className = "enlace-admin-cuenta";
-            enlace.href = rutaCrud();
-            enlace.innerHTML = ICONO_ADMIN + "<span>Panel administrador</span>";
-            contenedor.insertBefore(enlace, contenedor.querySelector(".cerrar-sesion"));
-        } else if (!esAdmin && existente) {
-            existente.remove();
-        }
+        asegurarEnlace(contenedor, "enlace-reservas-cuenta", rutaHtml("reservas.html"), ICONO_RESERVAS, "Mis reservas", autenticado);
+        asegurarEnlace(contenedor, "enlace-admin-cuenta", rutaHtml("CRUD.html"), ICONO_ADMIN, "Panel administrador", esAdmin);
     }
 
     function actualizarMenu() {
@@ -52,7 +59,7 @@
                 nombreCuenta.append(rol);
             }
         }
-        actualizarEnlaceAdmin(sesion);
+        actualizarEnlacesCuenta(sesion);
     }
 
     function sincronizarYNotificar() {

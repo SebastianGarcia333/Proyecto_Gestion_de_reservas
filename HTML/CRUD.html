@@ -216,6 +216,47 @@
 
             </div>
         </section>
+
+        <!-- Gestión de reservas de clientes (GET /api/reservas/todas, PATCH confirmar/cancelar) -->
+        <section class="seccion admin-reservas" id="seccionReservasAdmin" aria-labelledby="tituloReservasAdmin">
+            <div class="envoltura">
+                <div class="admin-reservas-encabezado">
+                    <div>
+                        <h2 id="tituloReservasAdmin">Reservas de clientes</h2>
+                        <p class="admin-reservas-resumen" id="resumenReservasAdmin" aria-live="polite"></p>
+                    </div>
+                    <p class="admin-reservas-aviso" id="mensajeReservasAdmin" role="status"></p>
+                </div>
+
+                <div class="barra-filtros">
+                    <label class="visually-hidden" for="buscarReserva">Buscar reserva por cliente, correo o paquete</label>
+                    <input type="search" id="buscarReserva" placeholder="Buscar por cliente, correo, paquete o #ID">
+                    <label class="visually-hidden" for="filtroEstadoReserva">Filtrar por estado</label>
+                    <select id="filtroEstadoReserva">
+                        <option value="">Todos los estados</option>
+                        <option value="PENDIENTE">Pendientes</option>
+                        <option value="CONFIRMADA">Confirmadas</option>
+                        <option value="CANCELADA">Canceladas</option>
+                    </select>
+                </div>
+
+                <div class="tabla-envoltura">
+                    <table class="tabla-destinos tabla-reservas-admin">
+                        <thead>
+                            <tr>
+                                <th scope="col">ID</th>
+                                <th scope="col">Cliente y paquete</th>
+                                <th scope="col">Total</th>
+                                <th scope="col">Estado</th>
+                                <th scope="col">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cuerpoReservasAdmin"></tbody>
+                    </table>
+                </div>
+                <p class="vacio" id="vacioReservasAdmin" hidden>No hay reservas que coincidan con el filtro.</p>
+            </div>
+        </section>
     </main>
 
     <!-- Detalle -->

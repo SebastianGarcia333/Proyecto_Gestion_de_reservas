@@ -339,6 +339,54 @@
 
     let cargandoReservas = false;
 
+    function actualizarBloqueVacio(tieneReservasRegistradas) {
+        const bloque = obtener("reservaVacia");
+        const titulo = obtener("tituloReservaVacia");
+        const texto = obtener("textoReservaVacia");
+        if (!bloque || !titulo || !texto) return;
+
+        bloque.classList.toggle("reservas-vacio--compacto", tieneReservasRegistradas);
+        if (tieneReservasRegistradas) {
+            titulo.textContent = "¿Quieres planear otro viaje?";
+            texto.textContent = "Explora el catálogo y agrega nuevos destinos a tu selección.";
+        } else {
+            titulo.textContent = "Aún no has agregado destinos";
+            texto.textContent = "Agrega uno desde el catálogo para revisarlo aquí.";
+        }
+    }
+
+    async function cancelarReservaPropia(boton) {
+        const reservaId = Number(boton.dataset.cancelarReserva);
+        const titulo = boton.dataset.tituloReserva || `Reserva #${reservaId}`;
+        const aviso = obtener("avisoAccionReserva");
+        if (!reservaId) return;
+        if (!confirm(`¿Seguro que deseas cancelar «${titulo}»? Los cupos reservados volverán al catálogo.`)) return;
+
+        const textoOriginal = boton.textContent;
+        boton.disabled = true;
+        boton.textContent = "Cancelando...";
+        if (aviso) {
+            aviso.textContent = "";
+            aviso.dataset.error = "false";
+        }
+
+        try {
+            await window.pedirApi(`/api/reservas/${reservaId}/cancelar`, { metodo: "PATCH" });
+            if (aviso) {
+                aviso.textContent = `Reserva #${reservaId} cancelada. Los cupos volvieron a estar disponibles.`;
+                aviso.dataset.error = "false";
+            }
+            await cargarReservasConfirmadas();
+        } catch (error) {
+            if (aviso) {
+                aviso.textContent = error?.message || "No se pudo cancelar la reserva.";
+                aviso.dataset.error = "true";
+            }
+            boton.disabled = false;
+            boton.textContent = textoOriginal;
+        }
+    }
+
     async function cargarReservasConfirmadas() {
         const seccion = obtener("misReservasConfirmadas");
         const lista = obtener("listaReservasApi");
@@ -348,6 +396,7 @@
         const token = typeof window.leerToken === "function" ? window.leerToken() : null;
         if (!token) {
             seccion.hidden = true;
+            actualizarBloqueVacio(false);
             return;
         }
 
@@ -361,32 +410,78 @@
                 window.pedirApi("/api/paquetes", { conAuth: false }).catch(() => [])
             ]);
 
-            const mapaTitulos = new Map();
+            const mapaPaquetes = new Map();
             if (Array.isArray(paquetes)) {
-                for (const p of paquetes) mapaTitulos.set(p.id, p.titulo);
+                for (const p of paquetes) mapaPaquetes.set(p.id, p);
             }
 
             if (!Array.isArray(reservas) || reservas.length === 0) {
-                estado.textContent = "Aún no tienes reservas confirmadas en tu cuenta.";
+                estado.textContent = "Aún no tienes reservas registradas en tu cuenta.";
                 lista.replaceChildren();
+                actualizarBloqueVacio(false);
                 return;
             }
 
-            estado.textContent = `Tienes ${reservas.length} ${reservas.length === 1 ? "reserva registrada" : "reservas registradas"} en tu cuenta.`;
+            actualizarBloqueVacio(true);
+            estado.textContent = `${reservas.length} ${reservas.length === 1 ? "reserva registrada" : "reservas registradas"} en tu cuenta.`;
             const frag = document.createDocumentFragment();
             for (const r of reservas) {
+                const paquete = mapaPaquetes.get(r.paqueteId);
+                const titulo = paquete?.titulo || `Paquete #${r.paqueteId}`;
+                const badge = window.etiquetaEstadoReserva(r.estado);
+                const fechaInicio = window.formatearFechaHumana(r.fechaInicioViaje);
+                const fechaFin = window.formatearFechaHumana(r.fechaFinViaje);
+                const viajerosTexto = `${r.cantidadViajeros} ${r.cantidadViajeros === 1 ? "viajero" : "viajeros"}`;
+                const precioUnitario = Number(paquete?.precioPorPersona) || (Number(r.totalPagar) / Math.max(1, r.cantidadViajeros));
+                const puedeCancelar = String(r.estado || "").toUpperCase() !== "CANCELADA";
+
                 const li = document.createElement("li");
                 li.className = "reserva-api-item";
-                const titulo = mapaTitulos.get(r.paqueteId) || `Paquete #${r.paqueteId}`;
                 li.innerHTML =
-                    `<div class="reserva-api-cabecera"><strong></strong><span class="reserva-api-estado"></span></div>` +
-                    `<p class="reserva-api-detalle"></p>` +
-                    `<p class="reserva-api-total"></p>`;
-                li.querySelector("strong").textContent = `Reserva #${r.id} · ${titulo}`;
-                li.querySelector(".reserva-api-estado").textContent = r.estado || "PENDIENTE";
-                li.querySelector(".reserva-api-detalle").textContent =
-                    `Del ${r.fechaInicioViaje} al ${r.fechaFinViaje} · ${r.cantidadViajeros} ${r.cantidadViajeros === 1 ? "viajero" : "viajeros"}`;
-                li.querySelector(".reserva-api-total").textContent = `Total: ${formatoPrecio(r.totalPagar)} COP`;
+                    '<img class="reserva-api-foto" loading="lazy">' +
+                    '<div class="reserva-api-cuerpo">' +
+                    '<div class="reserva-api-meta"><span class="reserva-api-codigo"></span><span class="reserva-api-estado"></span></div>' +
+                    '<h3 class="reserva-api-titulo"></h3>' +
+                    '<p class="reserva-api-detalle"></p>' +
+                    '<p class="reserva-api-desglose"></p>' +
+                    '</div>' +
+                    '<div class="reserva-api-lateral">' +
+                    '<p class="reserva-api-total"><strong></strong> <span>COP</span></p>' +
+                    '<div class="reserva-api-acciones"></div>' +
+                    '</div>';
+
+                const foto = li.querySelector(".reserva-api-foto");
+                foto.src = paquete?.imagenUrl || imagenPredeterminada;
+                foto.alt = "Imagen de " + titulo;
+                foto.addEventListener("error", () => { foto.src = imagenPredeterminada; }, { once: true });
+
+                li.querySelector(".reserva-api-codigo").textContent = `Reserva #${r.id}`;
+                const spanEstado = li.querySelector(".reserva-api-estado");
+                spanEstado.textContent = badge.texto;
+                spanEstado.classList.add(badge.clase);
+
+                li.querySelector(".reserva-api-titulo").textContent = titulo;
+                li.querySelector(".reserva-api-detalle").textContent = `${fechaInicio} – ${fechaFin} · ${viajerosTexto}`;
+                li.querySelector(".reserva-api-desglose").textContent = `${formatoPrecio(precioUnitario)} × ${viajerosTexto}`;
+                li.querySelector(".reserva-api-total strong").textContent = formatoPrecio(r.totalPagar);
+
+                const acciones = li.querySelector(".reserva-api-acciones");
+                const enlaceConsultar = document.createElement("a");
+                enlaceConsultar.className = "reserva-btn-consultar";
+                enlaceConsultar.href = `contactenos.html?asunto=${encodeURIComponent(`Reserva #${r.id} - ${titulo}`)}`;
+                enlaceConsultar.textContent = "Consultar";
+                acciones.append(enlaceConsultar);
+
+                if (puedeCancelar) {
+                    const btnCancelar = document.createElement("button");
+                    btnCancelar.type = "button";
+                    btnCancelar.className = "reserva-btn-cancelar";
+                    btnCancelar.dataset.cancelarReserva = String(r.id);
+                    btnCancelar.dataset.tituloReserva = titulo;
+                    btnCancelar.textContent = "Cancelar reserva";
+                    acciones.append(btnCancelar);
+                }
+
                 frag.append(li);
             }
             lista.replaceChildren(frag);
@@ -459,6 +554,8 @@
         if (evento.target.closest("#vaciarViaje")) vaciarCarrito(false);
         if (evento.target.closest("#vaciarReserva")) vaciarCarrito(true);
         if (evento.target.closest("#confirmarReserva")) confirmarReservaEnApi();
+        const cancelar = evento.target.closest("[data-cancelar-reserva]");
+        if (cancelar) cancelarReservaPropia(cancelar);
     });
     document.addEventListener("change", (evento) => {
         if (evento.target.matches(".campo-viaje-fecha")) cambiarItem(evento.target, "fecha");

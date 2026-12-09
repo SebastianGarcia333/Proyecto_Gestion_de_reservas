@@ -606,7 +606,7 @@ svg.lucide {
     color: var(--texto-suave);
 }
 .cerrar-sesion,
-.enlace-admin-cuenta {
+.enlace-cuenta {
     display: flex;
     gap: 12px;
     align-items: center;
@@ -621,7 +621,7 @@ svg.lucide {
     text-decoration: none;
 }
 .cerrar-sesion:is(:hover, :focus-visible),
-.enlace-admin-cuenta:is(:hover, :focus-visible) { background: #efe9dd; }
+.enlace-cuenta:is(:hover, :focus-visible) { background: #efe9dd; }
 @media (max-width: 640px) {
     .custom-header .envoltura { position: relative; }
     .cuenta-nav { position: static; }

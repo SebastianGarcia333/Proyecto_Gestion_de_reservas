@@ -20,6 +20,6 @@ La configuración de la API vive en `JS/config.js` (usa `http://localhost:8080` 
 - **Registro de usuario (`JS/registro.js`):** `POST /api/registro`
 - **Inicio de sesión y perfil (`JS/login.js`, `JS/sesion.js`):** `POST /api/login` y `GET /api/cuenta` (Bearer JWT)
 - **Catálogo de paquetes y destinos (`JS/catalogo.js`, `JS/inicio.js`):** `GET /api/paquetes` y `GET /api/destinos`
-- **Panel Administrador CRUD (`JS/crud.js`, `HTML/CRUD.html`):** `GET`, `POST`, `PUT` y `DELETE` sobre `/api/destinos` y `/api/paquetes` (requiere rol `Administrador`)
-- **Reservas (`JS/carrito.js`, `HTML/reservas.html`):** `POST /api/reservas` y `GET /api/reservas`
+- **Panel Administrador CRUD (`JS/crud.js`, `HTML/CRUD.html`):** `GET`, `POST`, `PUT` y `DELETE` sobre `/api/destinos` y `/api/paquetes`; gestión de reservas con `GET /api/reservas/todas`, `PATCH /api/reservas/{id}/confirmar` y `PATCH /api/reservas/{id}/cancelar` (requiere rol `Administrador`)
+- **Reservas de clientes (`JS/carrito.js`, `HTML/reservas.html`):** `POST /api/reservas`, `GET /api/reservas` y `PATCH /api/reservas/{id}/cancelar` (con devolución automática de cupos)
 - **Contacto (`HTML/contactenos.html`):** `POST /api/contacto`

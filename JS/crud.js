@@ -3,6 +3,7 @@
 
 let paquetes = [];
 let mapaDestinos = new Map();
+let reservasAdmin = [];
 let idPorEliminar = null;
 let accesoConfirmado = false;
 const campos = ["nombre", "pais", "ciudad", "categoria", "duracion", "cupos", "precio", "descripcion"];
@@ -412,6 +413,133 @@ obtener("imagenUrl").addEventListener("input", (evento) => {
     obtener("vistaImagen").style.backgroundImage = /^https?:\/\/\S+$/i.test(url) ? `url('${url}')` : "";
 });
 
+// Gestión de reservas de clientes (GET /api/reservas/todas, PATCH confirmar/cancelar)
+function mostrarMensajeReservas(texto, esError = false) {
+    const el = obtener("mensajeReservasAdmin");
+    if (!el) return;
+    el.textContent = texto;
+    el.dataset.error = String(esError);
+}
+
+async function cargarReservasAdmin() {
+    const resumen = obtener("resumenReservasAdmin");
+    if (!resumen) return;
+    resumen.textContent = "Cargando reservas...";
+
+    try {
+        const lista = await window.pedirApi("/api/reservas/todas");
+        reservasAdmin = Array.isArray(lista) ? lista : [];
+        dibujarTablaReservas();
+    } catch (error) {
+        if (error?.status === 401) {
+            denegarAcceso("login_registro.html");
+            return;
+        }
+        mostrarMensajeReservas(error?.message || "No se pudieron cargar las reservas.", true);
+        resumen.textContent = "Error al consultar las reservas.";
+    }
+}
+
+function dibujarTablaReservas() {
+    const cuerpo = obtener("cuerpoReservasAdmin");
+    const vacio = obtener("vacioReservasAdmin");
+    const resumen = obtener("resumenReservasAdmin");
+    if (!cuerpo || !vacio || !resumen) return;
+
+    const texto = obtener("buscarReserva").value.trim().toLowerCase();
+    const estadoFiltro = obtener("filtroEstadoReserva").value;
+    let filas = "";
+    let cantidad = 0;
+
+    for (const r of reservasAdmin) {
+        const coincide = String(r.id).includes(texto) ||
+            String(r.clienteNombre || "").toLowerCase().includes(texto) ||
+            String(r.clienteEmail || "").toLowerCase().includes(texto) ||
+            String(r.tituloPaquete || "").toLowerCase().includes(texto);
+
+        if (!coincide || (estadoFiltro !== "" && String(r.estado).toUpperCase() !== estadoFiltro)) {
+            continue;
+        }
+
+        cantidad++;
+        const estadoUpper = String(r.estado || "PENDIENTE").toUpperCase();
+        const badge = window.etiquetaEstadoReserva(estadoUpper);
+        const inicio = window.formatearFechaHumana(r.fechaInicioViaje);
+        const fin = window.formatearFechaHumana(r.fechaFinViaje);
+        const viajeros = `${r.cantidadViajeros} ${r.cantidadViajeros === 1 ? "viajero" : "viajeros"}`;
+
+        let accionesHtml = "";
+        if (estadoUpper === "PENDIENTE") {
+            accionesHtml += `<button type="button" class="btn-reserva-admin btn-reserva-confirmar" data-confirmar-reserva="${r.id}">Confirmar</button>`;
+        }
+        if (estadoUpper !== "CANCELADA") {
+            accionesHtml += `<button type="button" class="btn-reserva-admin btn-reserva-cancelar" data-cancelar-reserva-admin="${r.id}">Cancelar</button>`;
+        }
+        if (accionesHtml === "") {
+            accionesHtml = '<span class="sin-acciones">—</span>';
+        }
+
+        filas += "<tr>" +
+            `<td class="celda-id">#${r.id}</td>` +
+            `<td><p class="destino-nombre">${textoSeguro(r.tituloPaquete)}</p>` +
+            `<p class="destino-meta">${textoSeguro(r.clienteNombre)} (${textoSeguro(r.clienteEmail)})</p>` +
+            `<p class="destino-meta">${textoSeguro(inicio)} – ${textoSeguro(fin)} · ${textoSeguro(viajeros)}</p></td>` +
+            `<td class="celda-precio">${formatoPrecio(r.totalPagar)}</td>` +
+            `<td><span class="estado-badge ${badge.clase}">${textoSeguro(badge.texto)}</span></td>` +
+            `<td><div class="celda-acciones">${accionesHtml}</div></td>` +
+            "</tr>";
+    }
+
+    cuerpo.innerHTML = filas;
+    vacio.hidden = cantidad > 0;
+    const pendientes = reservasAdmin.filter((r) => String(r.estado).toUpperCase() === "PENDIENTE").length;
+    resumen.textContent = `${reservasAdmin.length} ${reservasAdmin.length === 1 ? "reserva total" : "reservas totales"} · ${pendientes} ${pendientes === 1 ? "pendiente" : "pendientes"}.`;
+}
+
+async function cambiarEstadoReservaAdmin(reservaId, accion, boton) {
+    if (!accesoConfirmado) return;
+    if (accion === "cancelar" && !confirm(`¿Cancelar la reserva #${reservaId}? Se devolverán sus cupos al paquete.`)) {
+        return;
+    }
+
+    const textoOriginal = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = accion === "confirmar" ? "Confirmando..." : "Cancelando...";
+    mostrarMensajeReservas("");
+
+    try {
+        await window.pedirApi(`/api/reservas/${reservaId}/${accion}`, { metodo: "PATCH" });
+        mostrarMensajeReservas(
+            accion === "confirmar"
+                ? `Reserva #${reservaId} confirmada.`
+                : `Reserva #${reservaId} cancelada y cupos devueltos al paquete.`
+        );
+        await Promise.all([cargarReservasAdmin(), cargarDesdeApi()]);
+    } catch (error) {
+        if (error?.status === 401) {
+            denegarAcceso("login_registro.html");
+            return;
+        }
+        mostrarMensajeReservas(error?.message || "No se pudo actualizar la reserva.", true);
+        boton.disabled = false;
+        boton.textContent = textoOriginal;
+    }
+}
+
+obtener("buscarReserva").addEventListener("input", dibujarTablaReservas);
+obtener("filtroEstadoReserva").addEventListener("change", dibujarTablaReservas);
+obtener("cuerpoReservasAdmin").addEventListener("click", (evento) => {
+    const btnConfirmar = evento.target.closest("[data-confirmar-reserva]");
+    if (btnConfirmar) {
+        cambiarEstadoReservaAdmin(Number(btnConfirmar.dataset.confirmarReserva), "confirmar", btnConfirmar);
+        return;
+    }
+    const btnCancelar = evento.target.closest("[data-cancelar-reserva-admin]");
+    if (btnCancelar) {
+        cambiarEstadoReservaAdmin(Number(btnCancelar.dataset.cancelarReservaAdmin), "cancelar", btnCancelar);
+    }
+});
+
 // Si el administrador cierra sesion estando dentro del panel, se retira el acceso al instante.
 document.addEventListener("cambioDeSesion", () => {
     if (!accesoConfirmado) return;
@@ -425,5 +553,7 @@ document.addEventListener("cambioDeSesion", () => {
 
 (async () => {
     const autorizado = await verificarAccesoAdministrador();
-    if (autorizado) await cargarDesdeApi();
+    if (autorizado) {
+        await Promise.all([cargarDesdeApi(), cargarReservasAdmin()]);
+    }
 })();
