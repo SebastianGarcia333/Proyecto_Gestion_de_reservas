@@ -261,6 +261,15 @@
     color: #b42318;
 }
 
+.aviso-solicitud:not(:empty) {
+    margin: 0 0 1.25rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--linea);
+    border-radius: 10px;
+    background-color: var(--blanco);
+    font-size: 0.9rem;
+}
+
 .reserva-enlace-secundario {
     display: inline-flex;
     align-items: center;

@@ -1,4 +1,4 @@
-// Mi viaje: seleccion local y confirmacion/consulta de reservas via fetch (POST/GET /api/reservas).
+// Mi viaje: selección local y solicitud de reservas a la API.
 (() => {
     const claveCarrito = "pasionViajera.carrito";
     const maximoPersonas = 9;
@@ -8,6 +8,8 @@
     let mensajeActual = "";
     let mensajeEsError = false;
     let botonOrigen = null;
+    let enviandoReserva = false;
+    let guardadaSinRetirar = null;
 
     function obtener(id) {
         return document.getElementById(id);
@@ -237,6 +239,7 @@
     }
 
     function agregarDestino(boton) {
+        if (enviandoReserva) return;
         if (!cargarCarrito()) return;
         const tarjeta = boton.closest(".destino-card");
         const paqueteId = Number(boton.dataset.paqueteId);
@@ -291,6 +294,7 @@
     }
 
     function cambiarItem(elemento, accion) {
+        if (enviandoReserva) return;
         const id = elemento.closest(".viaje-item").dataset.id;
         const listaId = elemento.closest("ul").id;
         const fechaElegida = accion === "fecha" ? elemento.value : "";
@@ -329,6 +333,7 @@
     }
 
     function vaciarCarrito(desdePagina) {
+        if (enviandoReserva) return;
         if (!cargarCarrito() || carrito.length === 0) return;
         if (!confirm("¿Quitar todos los destinos de tu viaje?")) return;
         if (!guardarCarrito([])) return;
@@ -493,15 +498,31 @@
         }
     }
 
-    async function confirmarReservaEnApi() {
-        const boton = obtener("confirmarReserva");
-        const estado = obtener("estadoConfirmacionReserva");
-        if (!boton || !estado) return;
+    function mismaSeleccion(a, b) {
+        return a.id === b.id && a.paqueteId === b.paqueteId && a.fecha === b.fecha && a.personas === b.personas;
+    }
 
+    function retirarReservaGuardada() {
+        if (!guardadaSinRetirar) return true;
+        // Volvemos a leer el carrito por si se agregó otro viaje desde otra pestaña.
+        if (!cargarCarrito() || !guardarCarrito(carrito.filter((item) => !mismaSeleccion(item, guardadaSinRetirar)))) {
+            return false;
+        }
+        guardadaSinRetirar = null;
+        return true;
+    }
+
+    async function enviarSeleccion(estado) {
+        if (!retirarReservaGuardada()) {
+            estado.textContent = "Ya se registró una solicitud. Revisa Mis reservas antes de volver a enviar.";
+            estado.dataset.error = "true";
+            return;
+        }
         if (!cargarCarrito() || carrito.length === 0) return;
 
-        if (!window.leerToken()) {
-            estado.textContent = "Inicia sesión para registrar tu reserva en el servidor.";
+        const token = window.leerToken();
+        if (!token) {
+            estado.textContent = "Inicia sesión para solicitar tu reserva.";
             estado.dataset.error = "true";
             return;
         }
@@ -515,16 +536,17 @@
             }
         }
 
-        const textoOriginal = boton.textContent;
-        boton.disabled = true;
-        boton.textContent = "Confirmando reserva...";
-        estado.textContent = "";
-        estado.dataset.error = "false";
-
+        const seleccion = carrito.slice();
+        const registradas = [];
+        let motivo = "";
         try {
-            const creadas = [];
-            for (const item of carrito) {
-                const res = await window.pedirApi("/api/reservas", {
+            for (const item of seleccion) {
+                if (!carrito.some((actual) => mismaSeleccion(actual, item))) continue;
+                if (window.leerToken() !== token) {
+                    throw new Error("Tu sesión cambió. Revisa tu selección antes de continuar.");
+                }
+                estado.textContent = `Enviando la solicitud para «${item.nombre}»...`;
+                const reserva = await window.pedirApi("/api/reservas", {
                     metodo: "POST",
                     cuerpo: {
                         paqueteId: item.paqueteId,
@@ -532,19 +554,62 @@
                         cantidadViajeros: item.personas
                     }
                 });
-                creadas.push(res);
+                if (!Number.isInteger(reserva?.id)) {
+                    throw new Error(`No pudimos comprobar si «${item.nombre}» se guardó. Revisa Mis reservas antes de reintentar.`);
+                }
+                registradas.push(item.nombre);
+                guardadaSinRetirar = item;
+                if (!retirarReservaGuardada()) {
+                    throw new Error("Se guardó la solicitud, pero el navegador no pudo actualizar el carrito. Revisa Mis reservas antes de reintentar.");
+                }
             }
-
-            guardarCarrito([]);
-            if (typeof window.invalidarCacheCatalogo === "function") window.invalidarCacheCatalogo();
-            mostrarAviso(`¡Listo! Se ${creadas.length === 1 ? "registró 1 reserva" : "registraron " + creadas.length + " reservas"} en tu cuenta.`);
-            await cargarReservasConfirmadas();
         } catch (error) {
-            estado.textContent = error?.message || "No se pudo registrar la reserva.";
+            motivo = error?.message || "No se pudo completar el envío.";
+        }
+
+        const resumenRegistradas = registradas.length ? `Solicitudes registradas: ${registradas.join(", ")}.` : "";
+        const pendientes = carrito.filter((item) => !guardadaSinRetirar || !mismaSeleccion(item, guardadaSinRetirar));
+        const restantes = pendientes.length ? `En el carrito: ${pendientes.map((item) => item.nombre).join(", ")}.` : "";
+        estado.textContent = [resumenRegistradas, motivo, restantes].filter(Boolean).join(" ");
+        estado.dataset.error = String(Boolean(motivo));
+        if (registradas.length) {
+            if (typeof window.invalidarCacheCatalogo === "function") window.invalidarCacheCatalogo();
+            await cargarReservasConfirmadas();
+        }
+    }
+
+    async function solicitarReservaEnApi() {
+        const boton = obtener("solicitarReserva");
+        const estado = obtener("estadoSolicitudReserva");
+        if (!boton || !estado || enviandoReserva) return;
+
+        const etiqueta = boton.querySelector("span");
+        const controles = [obtener("listaReserva"), obtener("listaViaje"), obtener("vaciarReserva"), obtener("vaciarViaje")].filter(Boolean);
+        enviandoReserva = true;
+        boton.disabled = true;
+        controles.forEach((control) => { control.inert = true; });
+        etiqueta.textContent = "Enviando solicitud...";
+        estado.textContent = "";
+        estado.dataset.error = "false";
+
+        try {
+            if (navigator.locks) {
+                // Solo una pestaña puede enviar el carrito de este navegador a la vez.
+                await navigator.locks.request(claveCarrito, { ifAvailable: true }, async (bloqueo) => {
+                    if (bloqueo) await enviarSeleccion(estado);
+                    else estado.textContent = "Ya hay otra pestaña enviando tu solicitud.";
+                });
+            } else {
+                await enviarSeleccion(estado);
+            }
+        } catch {
+            estado.textContent = "No se pudo iniciar el envío. Revisa el carrito e inténtalo de nuevo.";
             estado.dataset.error = "true";
         } finally {
+            enviandoReserva = false;
             boton.disabled = false;
-            boton.textContent = textoOriginal;
+            controles.forEach((control) => { control.inert = false; });
+            etiqueta.textContent = "Solicitar reserva";
         }
     }
 
@@ -555,7 +620,7 @@
         if (accion) { cambiarItem(accion, accion.dataset.accion); return; }
         if (evento.target.closest("#vaciarViaje")) vaciarCarrito(false);
         if (evento.target.closest("#vaciarReserva")) vaciarCarrito(true);
-        if (evento.target.closest("#confirmarReserva")) confirmarReservaEnApi();
+        if (evento.target.closest("#solicitarReserva")) solicitarReservaEnApi();
         const cancelar = evento.target.closest("[data-cancelar-reserva]");
         if (cancelar) cancelarReservaPropia(cancelar);
     });

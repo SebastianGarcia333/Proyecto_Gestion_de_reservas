@@ -79,6 +79,15 @@
         filtrar(categoriaActual);
     }
 
+    async function actualizarTarjetas() {
+        try {
+            const { paquetes, destinos } = await window.cargarCatalogoApi();
+            pintarCatalogo(paquetes, destinos);
+        } catch {
+            // Si la conexión falla al regresar, dejamos visibles los últimos destinos cargados.
+        }
+    }
+
     async function cargarDestinosDesdeApi({ ignorarCache = false } = {}) {
         if (errorBox) errorBox.hidden = true;
         vacio.hidden = true;
@@ -91,9 +100,7 @@
             cargandoAhora = false;
             cargadorVuelo.ocultar();
             pintarCatalogo(cache.paquetes, cache.destinos);
-            window.cargarCatalogoApi()
-                .then((datos) => pintarCatalogo(datos.paquetes, datos.destinos))
-                .catch(() => {});
+            await actualizarTarjetas();
             return;
         }
 
@@ -157,6 +164,20 @@
             botones[0].focus();
         });
     }
+
+    function actualizarAlRegresar() {
+        if (document.visibilityState !== "visible" || cargandoAhora) return;
+        if (firmaRenderizada && (!errorBox || errorBox.hidden)) {
+            actualizarTarjetas();
+        } else {
+            cargarDestinosDesdeApi({ ignorarCache: true });
+        }
+    }
+
+    document.addEventListener("visibilitychange", actualizarAlRegresar);
+    window.addEventListener("pageshow", (evento) => {
+        if (evento.persisted) actualizarAlRegresar();
+    });
 
     filtros.hidden = false;
     cargarDestinosDesdeApi();
