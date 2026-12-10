@@ -177,7 +177,7 @@ function crearTarjetaInicio(paquete, destino) {
         '<button type="button" class="btn-agregar">Agregar a mi viaje <i data-lucide="plus"></i></button></div>';
 
     const img = tarjeta.querySelector("img");
-    img.src = paquete.imagenUrl || destino?.imagenUrl || "Img/Paisaje.jpg";
+    img.src = window.urlImagenDestino(paquete.imagenUrl || destino?.imagenUrl) || "Img/Paisaje.jpg";
     img.alt = "Imagen de " + (paquete.titulo || paquete.nombreDestino || "destino");
     img.addEventListener("error", () => { img.src = "Img/Paisaje.jpg"; }, { once: true });
 
@@ -224,7 +224,7 @@ function pintarDestinosDestacados(paquetes, destinos) {
         btn.dataset.destino = p.nombreDestino || p.titulo;
         btn.innerHTML = '<img alt="" width="68" height="52" loading="lazy"><span></span>';
         const img = btn.querySelector("img");
-        img.src = p.imagenUrl || dest?.imagenUrl || "Img/Paisaje.jpg";
+        img.src = window.urlImagenDestino(p.imagenUrl || dest?.imagenUrl) || "Img/Paisaje.jpg";
         img.addEventListener("error", () => { img.src = "Img/Paisaje.jpg"; }, { once: true });
         btn.querySelector("span").textContent = p.titulo;
         fragOpciones.append(btn);

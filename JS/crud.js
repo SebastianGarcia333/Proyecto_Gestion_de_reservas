@@ -9,13 +9,18 @@ let accesoConfirmado = false;
 const campos = ["nombre", "pais", "ciudad", "categoria", "duracion", "cupos", "precio", "descripcion"];
 const modalEliminar = obtener("modalEliminar");
 const botonConfirmar = obtener("confirmarEliminar");
+const entradaArchivo = obtener("imagenArchivo");
+const entradaUrl = obtener("imagenUrl");
+const vistaImagen = obtener("vistaImagen");
+const campoImagen = entradaArchivo.closest("fieldset");
+let fotoSubida = null;
 
 function obtener(id) {
     return document.getElementById(id);
 }
 
 function formatoPrecio(numero) {
-    return "$ " + Number(numero || 0).toLocaleString("es-CO");
+    return "$\u00a0" + Number(numero || 0).toLocaleString("es-CO");
 }
 
 function mostrarMensaje(texto, esError = false) {
@@ -109,6 +114,84 @@ function buscarPorId(id) {
     return paquetes.find((item) => item.id === Number(id));
 }
 
+function mostrarVistaPrevia(origen) {
+    vistaImagen.hidden = !origen;
+    if (origen) vistaImagen.src = window.urlImagenDestino(origen);
+    else vistaImagen.removeAttribute("src");
+}
+
+function mostrarArchivo(foto) {
+    fotoSubida = foto;
+    entradaUrl.hidden = Boolean(foto);
+    entradaUrl.value = "";
+    entradaUrl.removeAttribute("aria-invalid");
+    obtener("error-imagen").textContent = "";
+    obtener("nombreImagen").hidden = !foto;
+    obtener("nombreImagen").textContent = foto?.nombre || "";
+    obtener("quitarImagen").hidden = !foto;
+    obtener("subirImagen").querySelector("span").textContent = foto ? "Cambiar" : "Subir imagen";
+    obtener("subirImagen").setAttribute("aria-label", foto ? "Cambiar imagen" : "Subir imagen");
+    mostrarVistaPrevia(foto?.origen);
+}
+
+// Reducimos la foto antes de enviarla. El catálogo usa una sola versión JPEG por destino.
+async function prepararFoto(archivo) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(archivo.type)) {
+        throw new Error("Elige una imagen JPG, PNG o WebP.");
+    }
+    if (archivo.size > 5 * 1024 * 1024) {
+        throw new Error("La imagen supera los 5 MB. Elige una más liviana.");
+    }
+
+    const foto = new Image();
+    const urlTemporal = URL.createObjectURL(archivo);
+    try {
+        foto.src = urlTemporal;
+        await foto.decode();
+    } catch {
+        throw new Error("No se pudo leer la imagen. Prueba con otra foto.");
+    } finally {
+        URL.revokeObjectURL(urlTemporal);
+    }
+
+    const escala = Math.min(1, 1600 / Math.max(foto.naturalWidth, foto.naturalHeight));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.max(1, Math.round(foto.naturalWidth * escala));
+    lienzo.height = Math.max(1, Math.round(foto.naturalHeight * escala));
+    const contexto = lienzo.getContext("2d");
+    contexto.fillStyle = "#fff";
+    contexto.fillRect(0, 0, lienzo.width, lienzo.height);
+    contexto.drawImage(foto, 0, 0, lienzo.width, lienzo.height);
+    for (const calidad of [0.86, 0.72, 0.55]) {
+        const origen = lienzo.toDataURL("image/jpeg", calidad);
+        const datos = origen.split(",")[1];
+        if (datos && datos.length * 0.75 <= 1024 * 1024) {
+            return { nombre: archivo.name, origen, datos };
+        }
+    }
+    throw new Error("No se pudo reducir la imagen. Prueba con una de menor resolución.");
+}
+
+async function seleccionarArchivo() {
+    const archivo = entradaArchivo.files[0];
+    if (!archivo) return;
+    campoImagen.disabled = true;
+    obtener("botonGuardar").disabled = true;
+    try {
+        const foto = await prepararFoto(archivo);
+        // Si se canceló la edición mientras se leía la foto, ya estamos en otro formulario.
+        if (entradaArchivo.files[0] === archivo) mostrarArchivo(foto);
+    } catch (error) {
+        if (entradaArchivo.files[0] === archivo) obtener("error-imagen").textContent = error.message;
+    } finally {
+        if (entradaArchivo.files[0] === archivo) {
+            entradaArchivo.value = "";
+            campoImagen.disabled = false;
+            obtener("botonGuardar").disabled = false;
+        }
+    }
+}
+
 async function cargarDesdeApi() {
     obtener("resumen").textContent = "Cargando paquetes desde el servidor...";
     try {
@@ -161,22 +244,17 @@ function validar() {
         }
     }
 
-    const campoImagen = obtener("imagenUrl");
-    if (campoImagen) {
-        const url = campoImagen.value.trim();
-        let errImg = "";
-        if (url !== "" && !/^https?:\/\/\S+$/i.test(url)) {
-            errImg = "Usa una URL válida que empiece con https:// o http://";
-        } else if (url.length > 255) {
-            errImg = "La URL de imagen no debe superar 255 caracteres.";
-        }
-        obtener("error-imagen").textContent = errImg;
-        if (errImg) {
-            campoImagen.setAttribute("aria-invalid", "true");
-            todoBien = false;
-        } else {
-            campoImagen.removeAttribute("aria-invalid");
-        }
+    const url = entradaUrl.value.trim();
+    let errorImagen = "";
+    if (url !== "" && !/^https?:\/\/\S+$/i.test(url)) {
+        errorImagen = "Usa una URL válida que empiece con https:// o http://";
+    } else if (url.length > 255) {
+        errorImagen = "La URL de imagen no debe superar 255 caracteres.";
+    }
+    obtener("error-imagen").textContent = errorImagen;
+    if (errorImagen) {
+        entradaUrl.setAttribute("aria-invalid", "true");
+        todoBien = false;
     }
 
     return todoBien;
@@ -202,11 +280,12 @@ function dibujarTabla() {
 
         if (coincide && (categoria === "" || d.categoria === categoria)) {
             cantidad++;
-            const fondo = d.imagen ? `background-image:url('${textoSeguro(d.imagen)}')` : "";
+            const foto = d.imagen ? `<img class="miniatura" alt="" src="${textoSeguro(window.urlImagenDestino(d.imagen))}">` :
+                '<div class="miniatura"></div>';
             filas += "<tr>" +
                 '<td class="celda-id">#' + d.id + "</td>" +
                 '<td><div class="celda-destino">' +
-                '<div class="miniatura" style="' + fondo + '"></div>' +
+                foto +
                 '<div><p class="destino-nombre">' + textoSeguro(d.nombre) + "</p>" +
                 '<p class="destino-meta">' + textoSeguro(d.categoria) + " · " + textoSeguro(d.ciudad) +
                 " · " + d.duracion + " días · " + d.cupos + " cupos</p></div></div></td>" +
@@ -236,18 +315,20 @@ function reiniciarFormulario() {
     obtener("botonGuardar").textContent = "Guardar destino";
     obtener("botonCancelar").hidden = true;
     obtener("formDestino").classList.remove("editando");
-    obtener("vistaImagen").style.backgroundImage = "";
-    for (const id of [...campos, "imagenUrl"]) {
+    mostrarArchivo(null);
+    campoImagen.disabled = false;
+    obtener("botonGuardar").disabled = false;
+    for (const id of campos) {
         const campo = obtener(id);
         if (campo) campo.removeAttribute("aria-invalid");
-        const err = obtener("error-" + (id === "imagenUrl" ? "imagen" : id));
+        const err = obtener("error-" + id);
         if (err) err.textContent = "";
     }
 }
 
 async function guardar(evento) {
     evento.preventDefault();
-    if (!accesoConfirmado || !validar()) return;
+    if (!accesoConfirmado || obtener("botonGuardar").disabled || !validar()) return;
 
     const paqueteId = obtener("idEditando").value.trim();
     const destinoIdActual = obtener("destinoIdEditando").value.trim();
@@ -259,10 +340,11 @@ async function guardar(evento) {
     const cupos = Number(obtener("cupos").value);
     const precio = Number(obtener("precio").value);
     const descripcion = obtener("descripcion").value.trim();
-    const imagenUrl = obtener("imagenUrl").value.trim();
+    const imagenUrl = fotoSubida?.rutaGuardada || entradaUrl.value.trim();
 
     const botonGuardar = obtener("botonGuardar");
-    const textoOriginal = botonGuardar.textContent;
+    const formulario = obtener("formDestino");
+    formulario.inert = true;
     botonGuardar.disabled = true;
     botonGuardar.textContent = "Guardando...";
 
@@ -272,51 +354,39 @@ async function guardar(evento) {
         ciudad,
         descripcion: `${categoria} · ${descripcion}`,
         imagenUrl: imagenUrl || null,
+        imagenArchivo: fotoSubida?.datos,
         activo: true
     };
 
     try {
-        if (paqueteId === "") {
-            const destinoCreado = await window.pedirApi("/api/destinos", {
-                metodo: "POST",
-                cuerpo: destinoPayload
-            });
+        const rutaDestino = destinoIdActual ? `/api/destinos/${destinoIdActual}` : "/api/destinos";
+        const destino = await window.pedirApi(rutaDestino, {
+            metodo: destinoIdActual ? "PUT" : "POST",
+            cuerpo: destinoPayload
+        });
 
-            await window.pedirApi("/api/paquetes", {
-                metodo: "POST",
-                cuerpo: {
-                    destinoId: destinoCreado.id,
-                    titulo: nombre,
-                    descripcion,
-                    precioPorPersona: precio,
-                    duracionDias: duracion,
-                    cuposDisponibles: cupos
-                }
-            });
-
-            mostrarMensaje("Destino y paquete creados. Ya están visibles en el catálogo.");
-        } else {
-            const destinoId = Number(destinoIdActual);
-            if (destinoId) {
-                await window.pedirApi(`/api/destinos/${destinoId}`, {
-                    metodo: "PUT",
-                    cuerpo: destinoPayload
-                });
+        // Si falla el segundo paso, al reintentar reutilizamos el destino y la foto ya guardados.
+        obtener("destinoIdEditando").value = destino.id;
+        if (fotoSubida?.datos) {
+            if (!destino.imagenUrl?.startsWith("/api/destinos/")) {
+                throw new Error("El servidor no guardó la foto. Revisa la versión de la API e inténtalo de nuevo.");
             }
-            await window.pedirApi(`/api/paquetes/${Number(paqueteId)}`, {
-                metodo: "PUT",
-                cuerpo: {
-                    destinoId,
-                    titulo: nombre,
-                    descripcion,
-                    precioPorPersona: precio,
-                    duracionDias: duracion,
-                    cuposDisponibles: cupos
-                }
-            });
-            mostrarMensaje("Cambios guardados correctamente.");
+            mostrarArchivo({ nombre: "Imagen guardada", origen: destino.imagenUrl, rutaGuardada: destino.imagenUrl });
         }
 
+        const rutaPaquete = paqueteId ? `/api/paquetes/${paqueteId}` : "/api/paquetes";
+        await window.pedirApi(rutaPaquete, {
+            metodo: paqueteId ? "PUT" : "POST",
+            cuerpo: {
+                destinoId: destino.id,
+                titulo: nombre,
+                descripcion,
+                precioPorPersona: precio,
+                duracionDias: duracion,
+                cuposDisponibles: cupos
+            }
+        });
+        mostrarMensaje(paqueteId ? "Cambios guardados correctamente." : "Destino y paquete creados. Ya están visibles en el catálogo.");
         if (typeof window.invalidarCacheCatalogo === "function") window.invalidarCacheCatalogo();
         reiniciarFormulario();
         await cargarDesdeApi();
@@ -327,12 +397,14 @@ async function guardar(evento) {
         }
         mostrarMensaje(error?.message || "No se pudo guardar en el servidor.", true);
     } finally {
+        formulario.inert = false;
         botonGuardar.disabled = false;
-        botonGuardar.textContent = textoOriginal;
+        botonGuardar.textContent = obtener("idEditando").value ? "Guardar cambios" : "Guardar destino";
     }
 }
 
 function editar(id) {
+    if (obtener("formDestino").inert) return;
     const d = buscarPorId(id);
     if (!d) return;
     reiniciarFormulario();
@@ -346,8 +418,12 @@ function editar(id) {
     obtener("cupos").value = String(d.cupos);
     obtener("precio").value = String(d.precio);
     obtener("descripcion").value = d.descripcion;
-    obtener("imagenUrl").value = d.imagen;
-    obtener("vistaImagen").style.backgroundImage = d.imagen ? `url('${d.imagen}')` : "";
+    if (d.imagen.startsWith("/api/destinos/")) {
+        mostrarArchivo({ nombre: "Imagen guardada", origen: d.imagen, rutaGuardada: d.imagen });
+    } else {
+        entradaUrl.value = d.imagen;
+        mostrarVistaPrevia(d.imagen);
+    }
     obtener("tituloForm").textContent = "Editar " + d.nombre;
     obtener("botonGuardar").textContent = "Guardar cambios";
     obtener("botonCancelar").hidden = false;
@@ -364,12 +440,15 @@ function verDetalle(id) {
     obtener("detalleDescripcion").textContent = d.descripcion;
     const foto = obtener("detalleFoto");
     if (d.imagen !== "") {
-        foto.style.backgroundImage = `url('${d.imagen}')`;
+        foto.style.backgroundImage = `url("${window.urlImagenDestino(d.imagen)}")`;
         foto.hidden = false;
     } else {
         foto.hidden = true;
     }
-    new bootstrap.Modal(obtener("modalDetalle")).show();
+    const modal = obtener("modalDetalle");
+    const botonOrigen = document.activeElement;
+    modal.addEventListener("hidden.bs.modal", () => botonOrigen?.focus(), { once: true });
+    bootstrap.Modal.getOrCreateInstance(modal).show();
 }
 
 function eliminar(id) {
@@ -409,10 +488,18 @@ obtener("formDestino").addEventListener("submit", guardar);
 obtener("buscar").addEventListener("input", dibujarTabla);
 obtener("filtroCategoria").addEventListener("change", dibujarTabla);
 obtener("botonCancelar").addEventListener("click", reiniciarFormulario);
-obtener("imagenUrl").addEventListener("input", (evento) => {
-    const url = evento.target.value.trim();
+obtener("subirImagen").addEventListener("click", () => entradaArchivo.click());
+entradaArchivo.addEventListener("change", seleccionarArchivo);
+obtener("quitarImagen").addEventListener("click", () => {
+    mostrarArchivo(null);
+    entradaUrl.focus();
+});
+vistaImagen.addEventListener("error", () => { vistaImagen.hidden = true; });
+entradaUrl.addEventListener("input", () => {
+    const url = entradaUrl.value.trim();
     obtener("error-imagen").textContent = "";
-    obtener("vistaImagen").style.backgroundImage = /^https?:\/\/\S+$/i.test(url) ? `url('${url}')` : "";
+    entradaUrl.removeAttribute("aria-invalid");
+    mostrarVistaPrevia(/^https?:\/\/\S+$/i.test(url) ? url : "");
 });
 
 // Gestión de reservas de clientes (GET /api/reservas/todas, PATCH confirmar/cancelar)

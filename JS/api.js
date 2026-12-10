@@ -87,6 +87,11 @@
         throw new ErrorApi(respuesta.status, mensaje, datos?.campos || {});
     }
 
+    // Las fotos subidas viven en la API, que tiene un dominio distinto al del sitio.
+    function urlImagenDestino(ruta) {
+        return ruta?.startsWith("/api/destinos/") ? window.API_URL + ruta : ruta;
+    }
+
     // Lee el prefijo estructurado "Categoria · descripcion" del destino en base de datos.
     function extraerCategoria(descripcionDestino) {
         if (typeof descripcionDestino !== "string") return CATEGORIAS_VALIDAS[3];
@@ -239,6 +244,7 @@
     window.guardarSesion = guardarSesion;
     window.cerrarSesion = cerrarSesion;
     window.pedirApi = pedirApi;
+    window.urlImagenDestino = urlImagenDestino;
     window.extraerCategoria = extraerCategoria;
     window.formatearFechaHumana = formatearFechaHumana;
     window.etiquetaEstadoReserva = etiquetaEstadoReserva;

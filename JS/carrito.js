@@ -452,7 +452,7 @@
                     '</div>';
 
                 const foto = li.querySelector(".reserva-api-foto");
-                foto.src = paquete?.imagenUrl || imagenPredeterminada;
+                foto.src = window.urlImagenDestino(paquete?.imagenUrl) || imagenPredeterminada;
                 foto.alt = "Imagen de " + titulo;
                 foto.addEventListener("error", () => { foto.src = imagenPredeterminada; }, { once: true });
 

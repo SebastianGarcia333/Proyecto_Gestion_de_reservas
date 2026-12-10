@@ -163,16 +163,32 @@
                         <span class="mensaje-error" id="error-descripcion"></span>
                     </div>
 
-                    <div class="formulario-input">
-                        <label for="imagenUrl">URL de imagen (opcional)</label>
+                    <fieldset class="formulario-input campo-imagen">
+                        <legend>Imagen del destino <span>(opcional)</span></legend>
                         <div class="subida">
-                            <div class="subida-vista" id="vistaImagen" aria-hidden="true"></div>
-                            <input type="url" id="imagenUrl" placeholder="https://images.unsplash.com/..."
-                                aria-describedby="ayuda-imagen error-imagen">
+                            <div class="subida-vista" aria-hidden="true">
+                                <i data-lucide="image"></i>
+                                <img id="vistaImagen" alt="" hidden>
+                            </div>
+                            <div class="subida-controles">
+                                <input type="url" id="imagenUrl" aria-label="URL de imagen" placeholder="Pega una URL de imagen"
+                                    aria-describedby="ayuda-imagen error-imagen">
+                                <span class="nombre-imagen" id="nombreImagen" role="status" hidden></span>
+                                <input type="file" id="imagenArchivo" accept="image/jpeg,image/png,image/webp" hidden>
+                                <div class="subida-acciones">
+                                    <button type="button" id="subirImagen" aria-describedby="ayuda-imagen error-imagen">
+                                        <i data-lucide="upload" aria-hidden="true"></i>
+                                        <span>Subir imagen</span>
+                                    </button>
+                                    <button type="button" id="quitarImagen" aria-label="Quitar imagen" title="Quitar imagen" hidden>
+                                        <i data-lucide="trash-2" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
-                        <span class="ayuda-imagen" id="ayuda-imagen">Opcional. Enlace público https:// de hasta 255 caracteres.</span>
-                        <span class="mensaje-error" id="error-imagen"></span>
-                    </div>
+                        <span class="ayuda-imagen" id="ayuda-imagen">Enlace público o archivo JPG, PNG o WebP de hasta 5 MB.</span>
+                        <span class="mensaje-error" id="error-imagen" role="alert"></span>
+                    </fieldset>
 
                     <div class="acciones-form">
                         <button type="submit" class="boton-principal" id="botonGuardar">Guardar destino</button>
@@ -262,12 +278,14 @@
     <div class="modal fade" id="modalDetalle" tabindex="-1" aria-labelledby="detalleTitulo" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content detalle">
+                <button type="button" class="detalle-cerrar" data-bs-dismiss="modal" aria-label="Cerrar detalle">
+                    <i data-lucide="x" aria-hidden="true">&times;</i>
+                </button>
                 <div class="detalle-foto" id="detalleFoto"></div>
                 <div class="detalle-cuerpo">
                     <h2 id="detalleTitulo"></h2>
                     <p class="detalle-meta" id="detalleMeta"></p>
                     <p id="detalleDescripcion"></p>
-                    <button type="button" class="boton-texto" data-bs-dismiss="modal">Cerrar</button>
                 </div>
             </div>
         </div>

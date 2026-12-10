@@ -37,7 +37,7 @@
             '<button type="button" class="btn-agregar">Agregar a mi viaje <i data-lucide="plus"></i></button></div>';
 
         const img = tarjeta.querySelector("img");
-        img.src = paquete.imagenUrl || destino?.imagenUrl || "../Img/Paisaje.jpg";
+        img.src = window.urlImagenDestino(paquete.imagenUrl || destino?.imagenUrl) || "../Img/Paisaje.jpg";
         img.alt = "Imagen de " + (paquete.titulo || paquete.nombreDestino || "destino");
         img.addEventListener("error", () => { img.src = "../Img/Paisaje.jpg"; }, { once: true });
 
