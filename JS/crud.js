@@ -616,6 +616,41 @@ async function cambiarEstadoReservaAdmin(reservaId, accion, boton) {
     }
 }
 
+async function cargarMensajesContacto() {
+    const boton = obtener("actualizarMensajes");
+    const estado = obtener("estadoMensajesContacto");
+    const lista = obtener("mensajesContacto");
+    if (!accesoConfirmado || boton.disabled) return;
+
+    boton.disabled = true;
+    estado.dataset.error = "false";
+    estado.textContent = "Cargando mensajes...";
+    try {
+        const mensajes = await window.pedirApi("/api/contacto");
+        if (!accesoConfirmado) return;
+        if (!Array.isArray(mensajes)) throw new Error("No pudimos leer los mensajes.");
+
+        lista.innerHTML = mensajes.map((mensaje) =>
+            '<li class="mensaje-contacto">' +
+            '<h3>' + textoSeguro(mensaje.asunto || "Sin asunto") + '</h3>' +
+            '<p class="destino-meta">' + textoSeguro(mensaje.nombreRemitente) + ' · ' + textoSeguro(mensaje.emailRemitente) + '</p>' +
+            '<p class="mensaje-contacto-cuerpo">' + textoSeguro(mensaje.mensaje) + '</p></li>'
+        ).join("");
+        estado.textContent = mensajes.length ? (mensajes.length === 1 ? "1 mensaje recibido." : mensajes.length + " mensajes recibidos.") :
+            "Todavía no hay mensajes de contacto.";
+    } catch (error) {
+        if (error?.status === 401) {
+            denegarAcceso("login_registro.html");
+            return;
+        }
+        estado.dataset.error = "true";
+        estado.textContent = error?.message || "No se pudieron consultar los mensajes.";
+    } finally {
+        boton.disabled = false;
+    }
+}
+
+obtener("actualizarMensajes").addEventListener("click", cargarMensajesContacto);
 obtener("buscarReserva").addEventListener("input", dibujarTablaReservas);
 obtener("filtroEstadoReserva").addEventListener("change", dibujarTablaReservas);
 obtener("cuerpoReservasAdmin").addEventListener("click", (evento) => {
@@ -644,6 +679,6 @@ document.addEventListener("cambioDeSesion", () => {
 (async () => {
     const autorizado = await verificarAccesoAdministrador();
     if (autorizado) {
-        await Promise.all([cargarDesdeApi(), cargarReservasAdmin()]);
+        await Promise.all([cargarDesdeApi(), cargarReservasAdmin(), cargarMensajesContacto()]);
     }
 })();

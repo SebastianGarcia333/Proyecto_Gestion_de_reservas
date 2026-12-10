@@ -322,7 +322,7 @@
 
         document.addEventListener("cambioDeSesion", () => {
             const sesion = window.sesionActual();
-            usarDatos.hidden = !sesion;
+            usarDatos.hidden = !sesion?.token;
             if (correoAutocompletado && sesion?.correo !== correoAutocompletado) {
                 for (const [campo, valor] of camposCompletados) {
                     if (campo.value === valor) campo.value = "";
@@ -333,19 +333,41 @@
             }
         });
 
-        usarDatos.addEventListener("click", () => {
-            const sesion = window.sesionActual();
-            if (!sesion) return;
+        function completarCampoCuenta(id, valor) {
+            const campo = document.getElementById(id);
+            campo.value = valor;
+            camposCompletados.set(campo, campo.value);
+            limpiarError(id);
+        }
 
-            const datos = { nombre: sesion.nombre, correo: sesion.correo };
-            for (const [id, valor] of Object.entries(datos)) {
-                const campo = document.getElementById(id);
-                campo.value = valor;
-                camposCompletados.set(campo, campo.value);
-                limpiarError(id);
-            }
+        usarDatos.addEventListener("click", async () => {
+            const sesion = window.sesionActual();
+            if (!sesion?.token) return;
+
+            completarCampoCuenta("nombre", sesion.nombre);
+            completarCampoCuenta("correo", sesion.correo);
             correoAutocompletado = sesion.correo;
-            estadoDatos.textContent = "Nombre y correo completados desde tu cuenta. Revisa tu teléfono antes de enviar.";
+            estadoDatos.textContent = "Nombre y correo completados desde tu cuenta.";
+
+            const telefono = document.getElementById("telefono");
+            if (telefono.value.trim()) return;
+
+            usarDatos.disabled = true;
+            try {
+                const perfil = await window.pedirApi("/api/cuenta");
+                if (window.sesionActual()?.token !== sesion.token) return;
+                // Si la persona escribió un número durante la consulta, conservamos lo que puso.
+                if (!telefono.value.trim() && perfil?.telefono) {
+                    completarCampoCuenta("telefono", perfil.telefono);
+                    estadoDatos.textContent = "Nombre, correo y teléfono completados desde tu cuenta.";
+                }
+            } catch {
+                if (window.sesionActual()?.token === sesion.token && !telefono.value.trim()) {
+                    estadoDatos.textContent = "Nombre y correo completados. Escribe tu teléfono si deseas agregarlo.";
+                }
+            } finally {
+                usarDatos.disabled = false;
+            }
         });
     </script>
 

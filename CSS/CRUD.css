@@ -698,16 +698,19 @@
 }
 
 /* Sección de gestión de reservas de clientes */
-.admin-reservas {
+.admin-reservas,
+.admin-contacto {
     padding-top: 0;
 }
 
-.admin-reservas .envoltura {
+.admin-reservas .envoltura,
+.admin-contacto .envoltura {
     display: grid;
     gap: 1.25rem;
 }
 
-.admin-reservas-encabezado {
+.admin-reservas-encabezado,
+.admin-contacto-encabezado {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -717,12 +720,14 @@
     border-top: 1px solid rgba(18, 33, 46, 0.14);
 }
 
-.admin-reservas-encabezado h2 {
+.admin-reservas-encabezado h2,
+.admin-contacto-encabezado h2 {
     margin: 0 0 0.25rem;
     font-size: clamp(1.6rem, 3vw, 2.1rem);
 }
 
-.admin-reservas-resumen {
+.admin-reservas-resumen,
+.admin-contacto-estado {
     margin: 0;
     color: var(--texto-suave);
     font-size: 0.9rem;
@@ -737,6 +742,57 @@
 
 .admin-reservas-aviso[data-error="true"] {
     color: var(--error);
+}
+
+.admin-contacto-estado[data-error="true"] {
+    color: var(--error);
+}
+
+.contacto-actualizar {
+    min-height: 44px;
+    padding: 0.45rem 0.85rem;
+    border: 1px solid var(--linea);
+    border-radius: 8px;
+    background: var(--blanco);
+    color: var(--azul-oscuro);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.contacto-actualizar:is(:hover, :focus-visible) {
+    background: var(--azul-oscuro);
+    color: var(--blanco);
+}
+
+.contacto-actualizar:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+.lista-contacto {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.mensaje-contacto {
+    padding: 1.1rem;
+    border: 1px solid var(--linea);
+    border-radius: 12px;
+    background: var(--blanco);
+    overflow-wrap: anywhere;
+}
+
+.mensaje-contacto h3 {
+    margin: 0 0 0.3rem;
+    font-size: 1.16rem;
+}
+
+.mensaje-contacto-cuerpo {
+    margin: 0.7rem 0 0;
+    white-space: pre-wrap;
 }
 
 .estado-badge {

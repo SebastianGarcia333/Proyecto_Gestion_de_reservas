@@ -80,9 +80,11 @@
 
             <div class="reservas-intro">
                 <p class="reservas-etiqueta">Tu selección</p>
-                <h1>Revisa tu viaje antes de consultarlo</h1>
-                <p>Ajusta las personas y la fecha de salida de cada destino. Cuando termines, pulsa «Consultar esta reserva» para ir al formulario de contacto.</p>
+                <h1>Revisa tu viaje antes de reservar</h1>
+                <p>Ajusta los viajeros y la fecha de salida de cada destino. Envía tu solicitud para que el equipo revise y confirme la reserva.</p>
             </div>
+
+            <p class="reserva-estado-api aviso-solicitud" id="estadoSolicitudReserva" role="status"></p>
 
             <!-- Esta vista y el panel se dibujan desde el mismo arreglo del carrito. -->
             <div class="reservas-distribucion" id="contenidoReserva" hidden>
@@ -103,8 +105,7 @@
                         <dt>Total estimado</dt>
                         <dd><span>COP</span> <strong id="totalReserva">$ 0</strong></dd>
                     </dl>
-                    <button type="button" class="viaje-continuar" id="confirmarReserva">Confirmar reserva <i data-lucide="check"></i></button>
-                    <p class="reserva-estado-api" id="estadoConfirmacionReserva" role="status"></p>
+                    <button type="button" class="viaje-continuar" id="solicitarReserva"><span>Solicitar reserva</span> <i data-lucide="check"></i></button>
                     <a href="contactenos.html" class="reserva-enlace-secundario">Consultar con un asesor <i data-lucide="arrow-right"></i></a>
                     <p class="viaje-nota">Precio y disponibilidad sujetos a confirmación con un asesor.</p>
                     <button type="button" class="viaje-vaciar" id="vaciarReserva">Vaciar mi viaje</button>
