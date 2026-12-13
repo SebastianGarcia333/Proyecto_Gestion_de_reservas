@@ -1,0 +1,556 @@
+/* Checkout de la pasarela simulada: resumen de la reserva a la izquierda y pago a la derecha. */
+.pago {
+    padding-block: 2rem 5rem;
+    min-height: 70vh;
+}
+
+.pago-ruta ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 0 0 1.5rem;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8rem;
+    color: var(--texto-suave);
+}
+
+.pago-ruta li + li::before {
+    content: "/";
+    margin-right: 0.6rem;
+}
+
+.pago-ruta a {
+    color: var(--azul-oscuro);
+    text-underline-offset: 4px;
+}
+
+/* ---------- Aviso de carga o error ---------- */
+.pago-aviso {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    padding: 4rem 1.5rem;
+    border-radius: 12px;
+    background-color: var(--papel);
+    text-align: center;
+}
+
+.pago-aviso[hidden],
+.pago-distribucion[hidden],
+.pago-aviso-acciones[hidden] {
+    display: none;
+}
+
+.pago-aviso:not(.pago-aviso--cargando) > .pago-girando {
+    display: none;
+}
+
+.pago-aviso p {
+    max-width: 48ch;
+}
+
+.pago-aviso-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+/* ---------- Distribución ---------- */
+.pago-distribucion {
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr);
+    align-items: start;
+    gap: 2rem;
+}
+
+.pago-resumen {
+    position: sticky;
+    top: 6.5rem;
+    overflow: hidden;
+    border-radius: 14px;
+    background-color: var(--blanco);
+}
+
+.pago-resumen-foto {
+    display: block;
+    width: 100%;
+    height: 180px;
+    object-fit: cover;
+    background-color: var(--beige);
+}
+
+.pago-resumen-cuerpo {
+    display: grid;
+    gap: 0.5rem;
+    padding: 1.4rem;
+}
+
+.pago-etiqueta {
+    color: var(--azul-petroleo);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.pago-resumen h2 {
+    font-size: 1.45rem;
+}
+
+.pago-resumen-destino {
+    color: var(--texto-suave);
+    font-size: 0.88rem;
+}
+
+.pago-resumen-datos {
+    display: grid;
+    gap: 0.45rem;
+    margin: 0.75rem 0 0;
+    padding-top: 0.5rem;
+    font-size: 0.86rem;
+}
+
+.pago-resumen-datos > div,
+.pago-resumen-total {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.pago-resumen-datos > div[hidden] {
+    display: none;
+}
+
+.pago-resumen-datos dt {
+    font-weight: 400;
+    color: var(--texto-suave);
+}
+
+.pago-resumen-datos dd {
+    margin: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.pago-resumen-total {
+    align-items: baseline;
+    margin: 0.75rem 0 0;
+}
+
+.pago-resumen-total dt {
+    font-weight: 600;
+}
+
+.pago-resumen-total dd {
+    margin: 0;
+    white-space: nowrap;
+}
+
+.pago-resumen-total strong {
+    font-family: var(--fuente-titulos);
+    font-size: 1.6rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.pago-resumen-total span {
+    font-size: 0.72rem;
+    color: var(--texto-suave);
+}
+
+.pago-referencia {
+    font-size: 0.78rem;
+    color: var(--texto-suave);
+}
+
+.pago-referencia code {
+    color: var(--azul-oscuro);
+    font-size: 0.8rem;
+}
+
+/* ---------- Panel de pago ---------- */
+.pago-panel {
+    min-width: 0;
+    scroll-margin-top: 7rem;
+    padding: 2rem;
+    border-radius: 14px;
+    background-color: var(--papel);
+}
+
+.pago-panel h1 {
+    font-size: clamp(1.8rem, 3vw, 2.4rem);
+}
+
+.pago-subtitulo {
+    margin: 0.6rem 0 1.5rem;
+    color: var(--texto-suave);
+    font-size: 0.92rem;
+}
+
+.pago-metodos {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin-bottom: 1.5rem;
+}
+
+.pago-metodos [role="tab"] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 52px;
+    padding: 0.6rem;
+    border: 0;
+    border-radius: 10px;
+    background-color: var(--blanco);
+    color: var(--azul-oscuro);
+    font-size: 0.92rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.pago-metodos [role="tab"]:hover {
+    background-color: var(--beige);
+}
+
+.pago-metodos [aria-selected="true"],
+.pago-metodos [aria-selected="true"]:hover {
+    background-color: var(--azul-oscuro);
+    color: var(--blanco);
+    font-weight: 600;
+}
+
+.pago-formulario {
+    display: grid;
+    gap: 1rem;
+}
+
+.pago-formulario[hidden],
+#vistaFormulario[hidden],
+.pago-procesando[hidden],
+.pago-resultado[hidden],
+.pago-comprobante[hidden],
+.pago-comprobante > div[hidden],
+.pago-verificando[hidden] {
+    display: none;
+}
+
+.pago-campo {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.pago-campo label,
+.pago-campo legend {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.pago-campo input:not([type="radio"]),
+.pago-campo select {
+    width: 100%;
+    min-height: 46px;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid rgba(18, 33, 46, 0.28);
+    border-radius: 8px;
+    background-color: var(--blanco);
+    color: var(--azul-oscuro);
+    font-size: 0.98rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.pago-campo input:focus-visible,
+.pago-campo select:focus-visible {
+    outline: 2px solid var(--naranja);
+    outline-offset: 1px;
+    border-color: var(--azul-oscuro);
+}
+
+.pago-campo [aria-invalid="true"] {
+    border-color: #b42318;
+}
+
+.pago-campo-tarjeta {
+    position: relative;
+}
+
+.pago-campo-tarjeta input {
+    padding-right: 7rem;
+    letter-spacing: 0.04em;
+}
+
+.pago-franquicia {
+    position: absolute;
+    top: 50%;
+    right: 0.75rem;
+    transform: translateY(-50%);
+    padding: 0.15rem 0.5rem;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.pago-franquicia:empty {
+    display: none;
+}
+
+.pago-franquicia[data-marca="visa"] { background-color: #1a1f71; color: #fff; }
+.pago-franquicia[data-marca="mastercard"] { background-color: #eb001b; color: #fff; }
+.pago-franquicia[data-marca="amex"] { background-color: #2e77bc; color: #fff; }
+.pago-franquicia[data-marca="diners"] { background-color: #0079be; color: #fff; }
+
+.pago-fila {
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.8fr;
+    gap: 1rem;
+}
+
+.pago-opciones {
+    display: flex;
+    gap: 1.5rem;
+    padding-top: 0.2rem;
+    font-size: 0.92rem;
+}
+
+.pago-opciones label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 400;
+}
+
+.pago-error {
+    min-height: 0;
+    color: #b42318;
+    font-size: 0.8rem;
+}
+
+.pago-error:empty {
+    display: none;
+}
+
+.pago-error-general:not(:empty) {
+    margin-top: 1rem;
+    padding: 0.7rem 0.9rem;
+    border-radius: 8px;
+    background-color: rgba(180, 35, 24, 0.08);
+}
+
+.pago-nota {
+    color: var(--texto-suave);
+    font-size: 0.82rem;
+}
+
+/* ---------- Botones ---------- */
+.pago-boton,
+.pago-boton-secundario {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    min-height: 48px;
+    padding: 0.7rem 1.25rem;
+    border: 0;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.pago-boton {
+    background-color: var(--azul-oscuro);
+    color: var(--blanco);
+}
+
+.pago-boton:hover,
+.pago-boton:focus-visible {
+    background-color: var(--naranja);
+    color: var(--azul-oscuro);
+}
+
+.pago-boton:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.pago-boton-secundario {
+    background-color: var(--blanco);
+    color: var(--azul-oscuro);
+}
+
+.pago-boton-secundario:hover {
+    background-color: var(--beige);
+}
+
+#botonPagar {
+    width: 100%;
+    margin-top: 1.5rem;
+    font-size: 1.02rem;
+}
+
+/* ---------- Procesando ---------- */
+.pago-procesando {
+    display: grid;
+    justify-items: center;
+    gap: 0.9rem;
+    padding: 3.5rem 1rem;
+    text-align: center;
+}
+
+.pago-procesando h1 {
+    font-size: 1.7rem;
+}
+
+.pago-procesando p {
+    color: var(--texto-suave);
+}
+
+.pago-girando {
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    border: 3px solid rgba(18, 33, 46, 0.15);
+    border-top-color: var(--azul-petroleo);
+    border-radius: 50%;
+    animation: pago-girar 0.9s linear infinite;
+}
+
+.pago-girando--grande {
+    width: 56px;
+    height: 56px;
+    border-width: 4px;
+}
+
+@keyframes pago-girar {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pago-girando {
+        animation-duration: 2.5s;
+    }
+}
+
+/* ---------- Resultado y comprobante ---------- */
+.pago-resultado {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    text-align: center;
+}
+
+.pago-resultado h1:focus {
+    outline: none;
+}
+
+.pago-resultado-icono {
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+}
+
+.pago-resultado-icono[data-tono="exito"] { background-color: rgba(15, 118, 110, 0.14); color: #0f5d56; }
+.pago-resultado-icono[data-tono="error"] { background-color: rgba(180, 35, 24, 0.12); color: #9b1c1c; }
+.pago-resultado-icono[data-tono="espera"] { background-color: rgba(234, 153, 64, 0.2); color: #8f4f08; }
+.pago-resultado-icono[data-tono="neutro"] { background-color: rgba(18, 33, 46, 0.08); color: var(--azul-oscuro); }
+
+.pago-resultado-detalle {
+    max-width: 52ch;
+    color: var(--texto-suave);
+}
+
+.pago-verificando {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.88rem;
+    color: #8f4f08;
+}
+
+.pago-comprobante {
+    width: 100%;
+    max-width: 520px;
+    margin: 1rem 0 0;
+    padding: 1.25rem 1.4rem;
+    border-radius: 12px;
+    background-color: var(--blanco);
+    text-align: left;
+}
+
+.pago-comprobante > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.45rem;
+    font-size: 0.9rem;
+}
+
+.pago-comprobante dt {
+    font-weight: 400;
+    color: var(--texto-suave);
+}
+
+.pago-comprobante dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.pago-resultado-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+}
+
+/* ---------- Pantallas pequeñas ---------- */
+@media (max-width: 991.98px) {
+    .pago-distribucion {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pago-resumen {
+        position: static;
+    }
+
+    .pago-resumen-foto {
+        height: 140px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .pago-panel {
+        padding: 1.4rem 1.1rem;
+    }
+
+    .pago-fila {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .pago-fila .pago-campo:last-child {
+        grid-column: 1 / -1;
+    }
+
+    .pago-metodos [role="tab"] {
+        flex-direction: column;
+        gap: 0.2rem;
+        font-size: 0.82rem;
+    }
+}

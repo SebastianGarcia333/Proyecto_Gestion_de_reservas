@@ -130,8 +130,6 @@
     position: sticky;
     top: 100px;
     padding: 1.5rem;
-    border: 1px solid var(--linea);
-    border-top: 3px solid var(--naranja);
     border-radius: 12px;
     background-color: var(--papel);
 }
@@ -172,8 +170,7 @@
     display: grid;
     gap: 0.35rem;
     margin-bottom: 1.25rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--linea);
+    padding-top: 0.5rem;
 }
 
 .reserva-total dt {
@@ -213,9 +210,8 @@
     gap: 1rem 2rem;
     margin-top: 3rem;
     padding: 1.4rem 1.5rem;
-    border-left: 3px solid var(--verde-azulado);
-    border-radius: 0 8px 8px 0;
-    background-color: rgba(18, 33, 46, 0.04);
+    border-radius: 12px;
+    background-color: rgba(18, 33, 46, 0.05);
 }
 
 .reservas-ayuda h2 {
@@ -241,8 +237,8 @@
 
 .reservas-vacio {
     padding-block: 4rem;
-    border: 1px dashed var(--linea);
     border-radius: 12px;
+    background-color: var(--papel);
 }
 
 .reservas-vacio[hidden],
@@ -264,7 +260,6 @@
 .aviso-solicitud:not(:empty) {
     margin: 0 0 1.25rem;
     padding: 0.85rem 1rem;
-    border: 1px solid var(--linea);
     border-radius: 10px;
     background-color: var(--blanco);
     font-size: 0.9rem;
@@ -278,8 +273,8 @@
     width: 100%;
     margin-top: 0.75rem;
     padding: 0.65rem 1rem;
-    border: 1px solid var(--linea);
     border-radius: 8px;
+    background-color: rgba(18, 33, 46, 0.06);
     font-size: 0.85rem;
     text-decoration: none;
 }
@@ -287,8 +282,6 @@
 .reservas-confirmadas {
     margin-top: 2rem;
     padding: 1.75rem;
-    border: 1px solid var(--linea);
-    border-top: 3px solid var(--azul-oscuro);
     border-radius: 12px;
     background-color: var(--papel);
 }
@@ -316,7 +309,6 @@
     gap: 1rem 1.25rem;
     align-items: center;
     padding: 1.15rem;
-    border: 1px solid var(--linea);
     border-radius: 12px;
     background-color: #fff;
 }
@@ -429,28 +421,26 @@
     font-weight: 500;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    border: 0;
+    transition: background-color 0.15s ease;
 }
 
 .reserva-btn-consultar {
-    border: 1px solid var(--linea);
-    background-color: transparent;
+    background-color: rgba(18, 33, 46, 0.06);
     color: var(--azul-oscuro);
 }
 
 .reserva-btn-consultar:hover {
-    background-color: rgba(18, 33, 46, 0.05);
+    background-color: rgba(18, 33, 46, 0.12);
 }
 
 .reserva-btn-cancelar {
-    border: 1px solid rgba(180, 35, 24, 0.32);
-    background-color: transparent;
+    background-color: rgba(180, 35, 24, 0.08);
     color: #9b1c1c;
 }
 
 .reserva-btn-cancelar:hover {
-    background-color: rgba(180, 35, 24, 0.08);
-    border-color: rgba(180, 35, 24, 0.55);
+    background-color: rgba(180, 35, 24, 0.15);
 }
 
 .reserva-btn-cancelar:disabled {
@@ -482,8 +472,7 @@
         grid-column: 1 / -1;
         justify-items: start;
         text-align: left;
-        padding-top: 0.5rem;
-        border-top: 1px solid var(--linea);
+        padding-top: 0.25rem;
     }
 
     .reserva-api-acciones {
@@ -545,4 +534,56 @@
         margin-top: 2rem;
         padding: 1.25rem;
     }
+}
+
+/* Pasarela de pago: etiqueta del estado del pago y botón para pagar. */
+.pago-aprobado {
+    background-color: rgba(15, 118, 110, 0.14);
+    color: #0f5d56;
+}
+
+.pago-en-proceso {
+    background-color: rgba(234, 153, 64, 0.18);
+    color: #8f4f08;
+}
+
+.pago-rechazado {
+    background-color: rgba(180, 35, 24, 0.12);
+    color: #9b1c1c;
+}
+
+.pago-reembolsado {
+    background-color: rgba(18, 33, 46, 0.08);
+    color: var(--azul-oscuro);
+}
+
+.pago-sin-pago {
+    background-color: rgba(18, 33, 46, 0.06);
+    color: var(--texto-suave);
+}
+
+.reserva-btn-pagar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.42rem 0.85rem;
+    border: 0;
+    border-radius: 8px;
+    background-color: var(--azul-oscuro);
+    color: var(--blanco);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.reserva-btn-pagar:hover,
+.reserva-btn-pagar:focus-visible {
+    background-color: var(--naranja);
+    color: var(--azul-oscuro);
+}
+
+.reserva-btn-pagar:disabled {
+    opacity: 0.55;
+    cursor: wait;
 }

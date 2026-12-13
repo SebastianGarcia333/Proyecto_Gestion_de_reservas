@@ -116,7 +116,7 @@ function buscarPorId(id) {
 
 function mostrarVistaPrevia(origen) {
     vistaImagen.hidden = !origen;
-    if (origen) vistaImagen.src = window.urlImagenDestino(origen);
+    if (origen) vistaImagen.src = window.urlImagenDestino(origen, 160);
     else vistaImagen.removeAttribute("src");
 }
 
@@ -280,7 +280,7 @@ function dibujarTabla() {
 
         if (coincide && (categoria === "" || d.categoria === categoria)) {
             cantidad++;
-            const foto = d.imagen ? `<img class="miniatura" alt="" src="${textoSeguro(window.urlImagenDestino(d.imagen))}">` :
+            const foto = d.imagen ? `<img class="miniatura" alt="" width="56" height="56" loading="lazy" decoding="async" src="${textoSeguro(window.urlImagenDestino(d.imagen, 56))}">` :
                 '<div class="miniatura"></div>';
             filas += "<tr>" +
                 '<td class="celda-id">#' + d.id + "</td>" +
@@ -440,7 +440,7 @@ function verDetalle(id) {
     obtener("detalleDescripcion").textContent = d.descripcion;
     const foto = obtener("detalleFoto");
     if (d.imagen !== "") {
-        foto.style.backgroundImage = `url("${window.urlImagenDestino(d.imagen)}")`;
+        foto.style.backgroundImage = `url("${window.urlImagenDestino(d.imagen, 640)}")`;
         foto.hidden = false;
     } else {
         foto.hidden = true;
@@ -556,6 +556,15 @@ function dibujarTablaReservas() {
         const inicio = window.formatearFechaHumana(r.fechaInicioViaje);
         const fin = window.formatearFechaHumana(r.fechaFinViaje);
         const viajeros = `${r.cantidadViajeros} ${r.cantidadViajeros === 1 ? "viajero" : "viajeros"}`;
+        const pagoBadge = window.etiquetaEstadoPago(r.estadoPago);
+        const metodos = { TARJETA: "Tarjeta", PSE: "PSE", NEQUI: "Nequi" };
+        const partesPago = [];
+        if (r.metodoPago && r.metodoPago !== "SIN_ELEGIR") partesPago.push(metodos[r.metodoPago] || r.metodoPago);
+        if (r.referenciaPago) partesPago.push(r.referenciaPago);
+        if (estadoUpper !== "CANCELADA" && Number(r.totalPagado) > 0 && Number(r.saldoPendiente) > 0) {
+            partesPago.push(`falta ${formatoPrecio(r.saldoPendiente)}`);
+        }
+        const detallePago = partesPago.join(" · ");
 
         let accionesHtml = "";
         if (estadoUpper === "PENDIENTE") {
@@ -574,7 +583,10 @@ function dibujarTablaReservas() {
             `<p class="destino-meta">${textoSeguro(r.clienteNombre)} (${textoSeguro(r.clienteEmail)})</p>` +
             `<p class="destino-meta">${textoSeguro(inicio)} – ${textoSeguro(fin)} · ${textoSeguro(viajeros)}</p></td>` +
             `<td class="celda-precio">${formatoPrecio(r.totalPagar)}</td>` +
-            `<td><span class="estado-badge ${badge.clase}">${textoSeguro(badge.texto)}</span></td>` +
+            `<td><div class="celda-estado-pago"><span class="estado-badge ${badge.clase}">${textoSeguro(badge.texto)}</span>` +
+            `<span class="estado-badge ${pagoBadge.clase}">${textoSeguro(pagoBadge.texto)}</span>` +
+            (detallePago ? `<span class="detalle-pago">${textoSeguro(detallePago)}</span>` : "") +
+            "</div></td>" +
             `<td><div class="celda-acciones">${accionesHtml}</div></td>` +
             "</tr>";
     }
@@ -583,11 +595,14 @@ function dibujarTablaReservas() {
     vacio.hidden = cantidad > 0;
     const pendientes = reservasAdmin.filter((r) => String(r.estado).toUpperCase() === "PENDIENTE").length;
     resumen.textContent = `${reservasAdmin.length} ${reservasAdmin.length === 1 ? "reserva total" : "reservas totales"} · ${pendientes} ${pendientes === 1 ? "pendiente" : "pendientes"}.`;
+    actualizarContadorPestana("contadorReservas", pendientes, pendientes === 1 ? "pendiente" : "pendientes");
 }
 
 async function cambiarEstadoReservaAdmin(reservaId, accion, boton) {
     if (!accesoConfirmado) return;
-    if (accion === "cancelar" && !confirm(`¿Cancelar la reserva #${reservaId}? Se devolverán sus cupos al paquete.`)) {
+    const pagada = Number(reservasAdmin.find((r) => r.id === reservaId)?.totalPagado) > 0;
+    const reembolso = pagada ? " El pago del cliente se reembolsará (reembolso simulado)." : "";
+    if (accion === "cancelar" && !confirm(`¿Cancelar la reserva #${reservaId}? Se devolverán sus cupos al paquete.${reembolso}`)) {
         return;
     }
 
@@ -616,10 +631,56 @@ async function cambiarEstadoReservaAdmin(reservaId, accion, boton) {
     }
 }
 
+// Mensajes de contacto (GET /api/contacto, DELETE /api/contacto/{id})
+let mensajesContacto = [];
+
+const formatoFechaMensaje = new Intl.DateTimeFormat("es-CO", {
+    day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit"
+});
+
+function fechaMensaje(valor) {
+    const fecha = valor ? new Date(valor) : null;
+    return fecha && !Number.isNaN(fecha.getTime()) ? formatoFechaMensaje.format(fecha) : "";
+}
+
+function accionesMensajeHtml(id) {
+    return `<button type="button" class="boton-eliminar-mensaje" data-eliminar-mensaje="${id}">` +
+        '<i data-lucide="trash-2" aria-hidden="true"></i>Eliminar</button>';
+}
+
+function mostrarAvisoMensajes(texto, esError = false) {
+    const aviso = obtener("avisoMensajesContacto");
+    aviso.textContent = texto;
+    aviso.dataset.error = String(esError);
+    aviso.setAttribute("role", esError ? "alert" : "status");
+}
+
+function dibujarMensajesContacto() {
+    const lista = obtener("mensajesContacto");
+    const estado = obtener("estadoMensajesContacto");
+    lista.innerHTML = mensajesContacto.map((mensaje) => {
+        const fecha = fechaMensaje(mensaje.fechaEnvio);
+        return `<li class="mensaje-contacto" data-mensaje="${mensaje.id}">` +
+            '<div class="mensaje-contacto-cabecera"><div>' +
+            '<h3>' + textoSeguro(mensaje.asunto || "Sin asunto") + '</h3>' +
+            '<p class="destino-meta">' + textoSeguro(mensaje.nombreRemitente) + ' · ' + textoSeguro(mensaje.emailRemitente) + '</p></div>' +
+            (fecha ? `<time class="mensaje-contacto-fecha" datetime="${textoSeguro(mensaje.fechaEnvio)}">${textoSeguro(fecha)}</time>` : "") +
+            '</div>' +
+            '<p class="mensaje-contacto-cuerpo">' + textoSeguro(mensaje.mensaje) + '</p>' +
+            '<div class="mensaje-contacto-acciones">' + accionesMensajeHtml(mensaje.id) + '</div></li>';
+    }).join("");
+    if (window.lucide) lucide.createIcons({ root: lista });
+
+    const total = mensajesContacto.length;
+    estado.dataset.error = "false";
+    estado.textContent = total ? (total === 1 ? "1 mensaje recibido." : total + " mensajes recibidos.") :
+        "Todavía no hay mensajes de contacto.";
+    actualizarContadorPestana("contadorMensajes", total, total === 1 ? "mensaje" : "mensajes");
+}
+
 async function cargarMensajesContacto() {
     const boton = obtener("actualizarMensajes");
     const estado = obtener("estadoMensajesContacto");
-    const lista = obtener("mensajesContacto");
     if (!accesoConfirmado || boton.disabled) return;
 
     boton.disabled = true;
@@ -629,15 +690,8 @@ async function cargarMensajesContacto() {
         const mensajes = await window.pedirApi("/api/contacto");
         if (!accesoConfirmado) return;
         if (!Array.isArray(mensajes)) throw new Error("No pudimos leer los mensajes.");
-
-        lista.innerHTML = mensajes.map((mensaje) =>
-            '<li class="mensaje-contacto">' +
-            '<h3>' + textoSeguro(mensaje.asunto || "Sin asunto") + '</h3>' +
-            '<p class="destino-meta">' + textoSeguro(mensaje.nombreRemitente) + ' · ' + textoSeguro(mensaje.emailRemitente) + '</p>' +
-            '<p class="mensaje-contacto-cuerpo">' + textoSeguro(mensaje.mensaje) + '</p></li>'
-        ).join("");
-        estado.textContent = mensajes.length ? (mensajes.length === 1 ? "1 mensaje recibido." : mensajes.length + " mensajes recibidos.") :
-            "Todavía no hay mensajes de contacto.";
+        mensajesContacto = mensajes;
+        dibujarMensajesContacto();
     } catch (error) {
         if (error?.status === 401) {
             denegarAcceso("login_registro.html");
@@ -649,6 +703,113 @@ async function cargarMensajesContacto() {
         boton.disabled = false;
     }
 }
+
+// El primer clic en «Eliminar» pide confirmación dentro de la misma tarjeta.
+function pedirConfirmacionMensaje(id) {
+    const acciones = document.querySelector(`[data-mensaje="${id}"] .mensaje-contacto-acciones`);
+    if (!acciones) return;
+    acciones.innerHTML =
+        '<p class="mensaje-contacto-pregunta">¿Eliminar este mensaje? No se puede deshacer.</p>' +
+        `<button type="button" class="boton-cancelar-eliminar-mensaje" data-cancelar-mensaje="${id}">Cancelar</button>` +
+        `<button type="button" class="boton-confirmar-eliminar-mensaje" data-confirmar-mensaje="${id}">` +
+        '<i data-lucide="trash-2" aria-hidden="true"></i>Sí, eliminar</button>';
+    if (window.lucide) lucide.createIcons({ root: acciones });
+    acciones.querySelector("[data-cancelar-mensaje]").focus();
+}
+
+function cancelarConfirmacionMensaje(id) {
+    const acciones = document.querySelector(`[data-mensaje="${id}"] .mensaje-contacto-acciones`);
+    if (!acciones) return;
+    acciones.innerHTML = accionesMensajeHtml(id);
+    if (window.lucide) lucide.createIcons({ root: acciones });
+    acciones.querySelector("[data-eliminar-mensaje]").focus();
+}
+
+async function eliminarMensajeContacto(id, boton) {
+    const tarjeta = boton.closest("[data-mensaje]");
+    const botones = tarjeta.querySelectorAll("button");
+    botones.forEach((b) => { b.disabled = true; });
+    boton.lastChild.textContent = "Eliminando...";
+
+    try {
+        await window.pedirApi(`/api/contacto/${id}`, { metodo: "DELETE" });
+    } catch (error) {
+        if (error?.status === 401) {
+            denegarAcceso("login_registro.html");
+            return;
+        }
+        if (error?.status !== 404) {
+            botones.forEach((b) => { b.disabled = false; });
+            boton.lastChild.textContent = "Sí, eliminar";
+            mostrarAvisoMensajes(error?.message || "No se pudo eliminar el mensaje.", true);
+            return;
+        }
+        // 404: otro administrador ya lo había eliminado; se quita igual de la lista.
+    }
+
+    // Tras eliminar, el foco pasa al mensaje siguiente (o al anterior) para no perderse.
+    const indice = mensajesContacto.findIndex((m) => m.id === id);
+    mensajesContacto = mensajesContacto.filter((m) => m.id !== id);
+    dibujarMensajesContacto();
+    mostrarAvisoMensajes("Mensaje eliminado.");
+    const vecino = mensajesContacto[Math.min(indice, mensajesContacto.length - 1)];
+    const destinoFoco = vecino ? document.querySelector(`[data-eliminar-mensaje="${vecino.id}"]`) : obtener("actualizarMensajes");
+    destinoFoco?.focus();
+}
+
+obtener("mensajesContacto").addEventListener("click", (evento) => {
+    const eliminar = evento.target.closest("[data-eliminar-mensaje]");
+    if (eliminar) {
+        mostrarAvisoMensajes("");
+        pedirConfirmacionMensaje(Number(eliminar.dataset.eliminarMensaje));
+        return;
+    }
+    const cancelar = evento.target.closest("[data-cancelar-mensaje]");
+    if (cancelar) {
+        cancelarConfirmacionMensaje(Number(cancelar.dataset.cancelarMensaje));
+        return;
+    }
+    const confirmar = evento.target.closest("[data-confirmar-mensaje]");
+    if (confirmar && !confirmar.disabled) {
+        eliminarMensajeContacto(Number(confirmar.dataset.confirmarMensaje), confirmar);
+    }
+});
+
+// Pestañas del panel: Destinos, Reservas y Mensajes. La pestaña activa queda en la URL (#reservas).
+const pestanas = Array.from(document.querySelectorAll("[data-pestana]"));
+
+function actualizarContadorPestana(id, cantidad, sufijo) {
+    const contador = obtener(id);
+    if (!contador) return;
+    contador.hidden = !cantidad;
+    contador.innerHTML = cantidad ? `${cantidad}<span class="visually-hidden"> ${sufijo}</span>` : "";
+}
+
+function activarPestana(nombre, { enfocar = false, guardar = true } = {}) {
+    const elegida = pestanas.find((p) => p.dataset.pestana === nombre) || pestanas[0];
+    for (const pestana of pestanas) {
+        const activa = pestana === elegida;
+        pestana.setAttribute("aria-selected", String(activa));
+        pestana.tabIndex = activa ? 0 : -1;
+        obtener(pestana.getAttribute("aria-controls")).hidden = !activa;
+    }
+    if (enfocar) elegida.focus();
+    if (guardar) history.replaceState(null, "", "#" + elegida.dataset.pestana);
+}
+
+pestanas.forEach((pestana, indice) => {
+    pestana.addEventListener("click", () => activarPestana(pestana.dataset.pestana));
+    pestana.addEventListener("keydown", (evento) => {
+        const destinos = { ArrowRight: indice + 1, ArrowLeft: indice - 1, Home: 0, End: pestanas.length - 1 };
+        if (!(evento.key in destinos)) return;
+        evento.preventDefault();
+        const siguiente = pestanas[(destinos[evento.key] + pestanas.length) % pestanas.length];
+        activarPestana(siguiente.dataset.pestana, { enfocar: true });
+    });
+});
+
+window.addEventListener("hashchange", () => activarPestana(location.hash.slice(1), { guardar: false }));
+activarPestana(location.hash.slice(1), { guardar: false });
 
 obtener("actualizarMensajes").addEventListener("click", cargarMensajesContacto);
 obtener("buscarReserva").addEventListener("input", dibujarTablaReservas);

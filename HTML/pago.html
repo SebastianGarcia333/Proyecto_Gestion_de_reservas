@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Paga tu reserva de Pasión Viajera con tarjeta, PSE o Nequi (pasarela de demostración).">
+    <meta name="robots" content="noindex">
+    <title>Pago de tu reserva | Pasión Viajera</title>
+    <link rel="icon" type="image/png" href="../Img/favicon.png">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../CSS/base.css">
+    <link rel="stylesheet" href="../CSS/pago.css">
+</head>
+<body>
+    <header class="custom-header sticky-top">
+        <nav class="navbar navbar-expand-xl navbar-dark p-0" aria-label="Principal">
+            <div class="envoltura">
+                <a class="navbar-brand custom-brand me-xl-4" href="../index.html"><img
+                        src="../Img/logo.png" alt="Pasión Viajera, agencia de viajes" class="logo-marca" width="200"
+                        height="50"></a>
+
+                <button class="navbar-toggler custom-toggler" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#menuPrincipal" aria-controls="menuPrincipal" aria-expanded="false">Menú</button>
+
+                <div class="collapse navbar-collapse" id="menuPrincipal">
+                    <ul class="navbar-nav mx-auto">
+                        <li class="nav-item"><a class="nav-link" href="../index.html">Inicio</a></li>
+                        <li class="nav-item"><a class="nav-link" href="servicios.html">Catálogo</a></li>
+                        <li class="nav-item"><a class="nav-link" href="acerca_de_nosotros.html">Acerca de nosotros</a></li>
+                        <li class="nav-item"><a class="nav-link" href="contactenos.html">Contáctanos</a></li>
+                    </ul>
+                </div>
+
+                <div class="cuenta-nav">
+                    <a class="btn-sesion" href="login_registro.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5 M3 12h12 M10 7l5 5-5 5"/></svg><span class="btn-sesion-texto">Iniciar sesión</span>
+                    </a>
+                    <details class="menu-cuenta" hidden>
+                        <summary class="btn-sesion con-sesion"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5" /><path d="M20 21a8 8 0 0 0-16 0" /></svg><span class="nombre-corto"></span></summary>
+                        <div class="opciones-cuenta">
+                            <strong class="nombre-cuenta"></strong>
+                            <button type="button" class="cerrar-sesion"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5 M9 12h12 M16 7l5 5-5 5"/></svg> Cerrar sesión</button>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="pago">
+        <div class="envoltura">
+            <nav class="pago-ruta" aria-label="Ruta de navegación">
+                <ol>
+                    <li><a href="reservas.html">Mis reservas</a></li>
+                    <li aria-current="page">Pago</li>
+                </ol>
+            </nav>
+
+            <!-- Carga, sesión vencida o sin cuenta: un único mensaje antes de mostrar el checkout. -->
+            <section class="pago-aviso" id="avisoPago" aria-live="polite">
+                <span class="pago-girando" aria-hidden="true"></span>
+                <p id="textoAvisoPago">Cargando tu pago...</p>
+                <div class="pago-aviso-acciones" id="accionesAvisoPago" hidden></div>
+            </section>
+
+            <div class="pago-distribucion" id="distribucionPago" hidden>
+                <aside class="pago-resumen" aria-labelledby="tituloResumenPago">
+                    <img class="pago-resumen-foto" id="fotoPago" alt="" width="400" height="220">
+                    <div class="pago-resumen-cuerpo">
+                        <p class="pago-etiqueta">Reserva <span id="reservaPago"></span></p>
+                        <h2 id="tituloResumenPago"></h2>
+                        <p class="pago-resumen-destino" id="destinoPago"></p>
+                        <dl class="pago-resumen-datos">
+                            <div><dt>Fechas</dt><dd id="fechasPago"></dd></div>
+                            <div><dt>Viajeros</dt><dd id="viajerosPago"></dd></div>
+                            <div><dt>Total de la reserva</dt><dd id="totalReservaPago"></dd></div>
+                            <div id="filaAbonadoPago" hidden><dt>Ya pagado</dt><dd id="abonadoPago"></dd></div>
+                        </dl>
+                        <dl class="pago-resumen-total">
+                            <dt>Total a pagar</dt>
+                            <dd><span>COP</span> <strong id="montoPago"></strong></dd>
+                        </dl>
+                        <p class="pago-referencia">Referencia <code id="referenciaPago"></code></p>
+                    </div>
+                </aside>
+
+                <section class="pago-panel" aria-labelledby="tituloPanelPago">
+                    <!-- 1. Formulario de pago -->
+                    <div id="vistaFormulario" hidden>
+                        <h1 id="tituloPanelPago">Paga tu reserva</h1>
+                        <p class="pago-subtitulo">Elige cómo quieres pagar. Tu reserva se confirma en cuanto se aprueba el pago.</p>
+
+                        <div class="pago-metodos" role="tablist" aria-label="Método de pago">
+                            <button type="button" role="tab" id="pestanaTarjeta" aria-controls="formTarjeta" aria-selected="true" data-metodo="TARJETA">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>
+                                Tarjeta
+                            </button>
+                            <button type="button" role="tab" id="pestanaPse" aria-controls="formPse" aria-selected="false" tabindex="-1" data-metodo="PSE">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10M19 21V10M9 21v-7M15 21v-7M2 10l10-6 10 6"/></svg>
+                                PSE
+                            </button>
+                            <button type="button" role="tab" id="pestanaNequi" aria-controls="formNequi" aria-selected="false" tabindex="-1" data-metodo="NEQUI">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="12" height="20" x="6" y="2" rx="2"/><path d="M11 18h2"/></svg>
+                                Nequi
+                            </button>
+                        </div>
+
+                        <form class="pago-formulario" id="formTarjeta" role="tabpanel" aria-labelledby="pestanaTarjeta" data-metodo="TARJETA" novalidate autocomplete="off">
+                            <div class="pago-campo">
+                                <label for="numeroTarjeta">Número de la tarjeta</label>
+                                <div class="pago-campo-tarjeta">
+                                    <input id="numeroTarjeta" name="numeroTarjeta" inputmode="numeric" maxlength="23" placeholder="0000 0000 0000 0000" aria-describedby="errorNumeroTarjeta" required>
+                                    <span class="pago-franquicia" id="franquiciaTarjeta" aria-live="polite"></span>
+                                </div>
+                                <p class="pago-error" id="errorNumeroTarjeta"></p>
+                            </div>
+                            <div class="pago-campo">
+                                <label for="titular">Nombre del titular</label>
+                                <input id="titular" name="titular" maxlength="80" placeholder="Como aparece en la tarjeta" aria-describedby="errorTitular" required>
+                                <p class="pago-error" id="errorTitular"></p>
+                            </div>
+                            <div class="pago-fila">
+                                <div class="pago-campo">
+                                    <label for="vencimiento">Vencimiento</label>
+                                    <input id="vencimiento" name="vencimiento" inputmode="numeric" maxlength="5" placeholder="MM/AA" aria-describedby="errorVencimiento" required>
+                                    <p class="pago-error" id="errorVencimiento"></p>
+                                </div>
+                                <div class="pago-campo">
+                                    <label for="cvv">CVV</label>
+                                    <input id="cvv" name="cvv" inputmode="numeric" maxlength="4" placeholder="123" aria-describedby="errorCvv" required>
+                                    <p class="pago-error" id="errorCvv"></p>
+                                </div>
+                                <div class="pago-campo">
+                                    <label for="cuotas">Cuotas</label>
+                                    <select id="cuotas" name="cuotas">
+                                        <option value="1">1</option>
+                                        <option value="2">2</option>
+                                        <option value="3">3</option>
+                                        <option value="6">6</option>
+                                        <option value="12">12</option>
+                                        <option value="24">24</option>
+                                        <option value="36">36</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </form>
+
+                        <form class="pago-formulario" id="formPse" role="tabpanel" aria-labelledby="pestanaPse" data-metodo="PSE" novalidate autocomplete="off" hidden>
+                            <fieldset class="pago-campo">
+                                <legend>Tipo de persona</legend>
+                                <div class="pago-opciones">
+                                    <label><input type="radio" name="tipoPersona" value="NATURAL" checked> Natural</label>
+                                    <label><input type="radio" name="tipoPersona" value="JURIDICA"> Jurídica</label>
+                                </div>
+                                <p class="pago-error" id="errorTipoPersona"></p>
+                            </fieldset>
+                            <div class="pago-campo">
+                                <label for="banco">Banco</label>
+                                <select id="banco" name="banco" aria-describedby="errorBanco" required>
+                                    <option value="">Elige tu banco</option>
+                                </select>
+                                <p class="pago-error" id="errorBanco"></p>
+                            </div>
+                            <div class="pago-campo">
+                                <label for="documento">Número de documento</label>
+                                <input id="documento" name="documento" inputmode="numeric" maxlength="15" placeholder="Cédula o NIT" aria-describedby="errorDocumento" required>
+                                <p class="pago-error" id="errorDocumento"></p>
+                            </div>
+                            <p class="pago-nota">En una pasarela real irías a la página de tu banco para autorizar el pago.</p>
+                        </form>
+
+                        <form class="pago-formulario" id="formNequi" role="tabpanel" aria-labelledby="pestanaNequi" data-metodo="NEQUI" novalidate autocomplete="off" hidden>
+                            <div class="pago-campo">
+                                <label for="celular">Celular registrado en Nequi</label>
+                                <input id="celular" name="celular" inputmode="numeric" maxlength="12" placeholder="300 000 0000" aria-describedby="errorCelular" required>
+                                <p class="pago-error" id="errorCelular"></p>
+                            </div>
+                            <p class="pago-nota">Recibirás una notificación en la app para aceptar el pago (simulada).</p>
+                        </form>
+
+                        <p class="pago-error pago-error-general" id="errorGeneralPago" role="alert"></p>
+                        <button type="button" class="pago-boton" id="botonPagar">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                            <span>Pagar</span>
+                        </button>
+
+                    </div>
+
+                    <!-- 2. Procesando -->
+                    <div class="pago-procesando" id="vistaProcesando" hidden>
+                        <span class="pago-girando pago-girando--grande" aria-hidden="true"></span>
+                        <h1 id="tituloProcesando">Procesando tu pago...</h1>
+                        <p id="textoProcesando">No cierres esta página.</p>
+                    </div>
+
+                    <!-- 3. Resultado y comprobante -->
+                    <div class="pago-resultado" id="vistaResultado" hidden>
+                        <div class="pago-resultado-icono" id="iconoResultado" aria-hidden="true"></div>
+                        <h1 id="tituloResultado" tabindex="-1"></h1>
+                        <p class="pago-resultado-detalle" id="detalleResultado"></p>
+                        <p class="pago-verificando" id="verificandoResultado" hidden>
+                            <span class="pago-girando" aria-hidden="true"></span>
+                            <span>Consultando el resultado con la entidad...</span>
+                        </p>
+
+                        <dl class="pago-comprobante" id="comprobantePago">
+                            <div><dt>Referencia</dt><dd id="compReferencia"></dd></div>
+                            <div id="filaAutorizacion"><dt>Autorización</dt><dd id="compAutorizacion"></dd></div>
+                            <div><dt>Medio de pago</dt><dd id="compMedio"></dd></div>
+                            <div><dt>Valor</dt><dd id="compValor"></dd></div>
+                            <div><dt>Fecha</dt><dd id="compFecha"></dd></div>
+                            <div><dt>Titular de la reserva</dt><dd id="compCliente"></dd></div>
+                            <div><dt>Estado de la reserva</dt><dd id="compReserva"></dd></div>
+                        </dl>
+
+                        <div class="pago-resultado-acciones" id="accionesResultado"></div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer-azul">
+        <div class="envoltura">
+            <p class="footer-base">&copy; 2026 Pasión viajera · Pagos en modo demostración</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../JS/config.js" defer></script>
+    <script src="../JS/api.js" defer></script>
+    <script src="../JS/sesion.js" defer></script>
+    <script src="../JS/pago.js" defer></script>
+</body>
+</html>

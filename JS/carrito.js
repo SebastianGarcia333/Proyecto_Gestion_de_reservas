@@ -130,7 +130,7 @@
             '<p class="viaje-item-subtotal"><span>Subtotal</span><strong></strong></p></div>';
 
         const foto = item.querySelector("img");
-        foto.src = d.imagen || imagenPredeterminada;
+        foto.src = window.urlImagenDestino(d.imagen, 120) || imagenPredeterminada;
         foto.alt = "Imagen de " + d.nombre;
         foto.width = esPagina ? 130 : 76;
         foto.height = esPagina ? 190 : 92;
@@ -364,8 +364,12 @@
         const reservaId = Number(boton.dataset.cancelarReserva);
         const titulo = boton.dataset.tituloReserva || `Reserva #${reservaId}`;
         const aviso = obtener("avisoAccionReserva");
+        const pagada = boton.dataset.reservaPagada === "true";
         if (!reservaId) return;
-        if (!confirm(`¿Seguro que deseas cancelar «${titulo}»? Los cupos reservados volverán al catálogo.`)) return;
+        const consecuencia = pagada
+            ? "Los cupos volverán al catálogo y el pago se reembolsará (reembolso simulado)."
+            : "Los cupos reservados volverán al catálogo.";
+        if (!confirm(`¿Seguro que deseas cancelar «${titulo}»? ${consecuencia}`)) return;
 
         const textoOriginal = boton.textContent;
         boton.disabled = true;
@@ -379,7 +383,9 @@
             await window.pedirApi(`/api/reservas/${reservaId}/cancelar`, { metodo: "PATCH" });
             if (typeof window.invalidarCacheCatalogo === "function") window.invalidarCacheCatalogo();
             if (aviso) {
-                aviso.textContent = `Reserva #${reservaId} cancelada. Los cupos volvieron a estar disponibles.`;
+                aviso.textContent = pagada
+                    ? `Reserva #${reservaId} cancelada. El pago quedó reembolsado y los cupos volvieron a estar disponibles.`
+                    : `Reserva #${reservaId} cancelada. Los cupos volvieron a estar disponibles.`;
                 aviso.dataset.error = "false";
             }
             await cargarReservasConfirmadas();
@@ -390,6 +396,33 @@
             }
             boton.disabled = false;
             boton.textContent = textoOriginal;
+        }
+    }
+
+    // Abre (o reutiliza) la sesión de pago en la API y lleva al checkout.
+    async function pagarReserva(boton) {
+        const reservaId = Number(boton.dataset.pagarReserva);
+        const aviso = obtener("avisoAccionReserva");
+        if (!reservaId || boton.disabled) return;
+
+        const textoOriginal = boton.textContent;
+        boton.disabled = true;
+        boton.textContent = "Preparando el pago...";
+        if (aviso) {
+            aviso.textContent = "";
+            aviso.dataset.error = "false";
+        }
+        try {
+            const sesion = await window.pedirApi(`/api/reservas/${reservaId}/checkout`, { metodo: "POST" });
+            location.href = "pago.html?ref=" + encodeURIComponent(sesion.referencia);
+        } catch (error) {
+            if (aviso) {
+                aviso.textContent = error?.message || "No pudimos iniciar el pago.";
+                aviso.dataset.error = "true";
+            }
+            boton.disabled = false;
+            boton.textContent = textoOriginal;
+            if (error?.status === 409) await cargarReservasConfirmadas();
         }
     }
 
@@ -439,7 +472,12 @@
                 const fechaFin = window.formatearFechaHumana(r.fechaFinViaje);
                 const viajerosTexto = `${r.cantidadViajeros} ${r.cantidadViajeros === 1 ? "viajero" : "viajeros"}`;
                 const precioUnitario = Number(paquete?.precioPorPersona) || (Number(r.totalPagar) / Math.max(1, r.cantidadViajeros));
-                const puedeCancelar = String(r.estado || "").toUpperCase() !== "CANCELADA";
+                const cancelada = String(r.estado || "").toUpperCase() === "CANCELADA";
+                const puedeCancelar = !cancelada;
+                const estadoPago = String(r.estadoPago || "SIN_PAGO").toUpperCase();
+                const etiquetaPago = window.etiquetaEstadoPago(estadoPago);
+                const saldo = Number(r.saldoPendiente ?? r.totalPagar);
+                const pagado = Number(r.totalPagado || 0);
 
                 const li = document.createElement("li");
                 li.className = "reserva-api-item";
@@ -457,7 +495,7 @@
                     '</div>';
 
                 const foto = li.querySelector(".reserva-api-foto");
-                foto.src = window.urlImagenDestino(paquete?.imagenUrl) || imagenPredeterminada;
+                foto.src = window.urlImagenDestino(paquete?.imagenUrl, 120) || imagenPredeterminada;
                 foto.alt = "Imagen de " + titulo;
                 foto.addEventListener("error", () => { foto.src = imagenPredeterminada; }, { once: true });
 
@@ -465,13 +503,41 @@
                 const spanEstado = li.querySelector(".reserva-api-estado");
                 spanEstado.textContent = badge.texto;
                 spanEstado.classList.add(badge.clase);
+                // Una reserva cancelada sin pagos no necesita una segunda etiqueta.
+                if (!(cancelada && estadoPago === "SIN_PAGO")) {
+                    const spanPago = document.createElement("span");
+                    spanPago.className = "reserva-api-estado reserva-api-pago " + etiquetaPago.clase;
+                    spanPago.textContent = etiquetaPago.texto;
+                    li.querySelector(".reserva-api-meta").append(spanPago);
+                }
 
                 li.querySelector(".reserva-api-titulo").textContent = titulo;
                 li.querySelector(".reserva-api-detalle").textContent = `${fechaInicio} – ${fechaFin} · ${viajerosTexto}`;
                 li.querySelector(".reserva-api-desglose").textContent = `${formatoPrecio(precioUnitario)} × ${viajerosTexto}`;
                 li.querySelector(".reserva-api-total strong").textContent = formatoPrecio(r.totalPagar);
 
+                if (!cancelada && pagado > 0 && saldo > 0) {
+                    const desglose = li.querySelector(".reserva-api-desglose");
+                    desglose.textContent += ` · Pagado ${formatoPrecio(pagado)}, falta ${formatoPrecio(saldo)}`;
+                }
+
                 const acciones = li.querySelector(".reserva-api-acciones");
+                if (!cancelada && estadoPago !== "EN_PROCESO" && saldo > 0) {
+                    const btnPagar = document.createElement("button");
+                    btnPagar.type = "button";
+                    btnPagar.className = "reserva-btn-pagar";
+                    btnPagar.dataset.pagarReserva = String(r.id);
+                    btnPagar.textContent = pagado > 0 ? "Pagar saldo" : (estadoPago === "RECHAZADO" ? "Reintentar pago" : "Pagar ahora");
+                    acciones.append(btnPagar);
+                }
+                if (r.referenciaPago && ["APROBADO", "EN_PROCESO", "REEMBOLSADO", "RECHAZADO"].includes(estadoPago)) {
+                    const enlacePago = document.createElement("a");
+                    enlacePago.className = "reserva-btn-consultar";
+                    enlacePago.href = `pago.html?ref=${encodeURIComponent(r.referenciaPago)}`;
+                    enlacePago.textContent = estadoPago === "EN_PROCESO" ? "Ver pago en verificación"
+                        : (estadoPago === "RECHAZADO" ? "Ver intento rechazado" : "Ver comprobante");
+                    acciones.append(enlacePago);
+                }
                 const enlaceConsultar = document.createElement("a");
                 enlaceConsultar.className = "reserva-btn-consultar";
                 enlaceConsultar.href = `contactenos.html?asunto=${encodeURIComponent(`Reserva #${r.id} - ${titulo}`)}`;
@@ -484,6 +550,9 @@
                     btnCancelar.className = "reserva-btn-cancelar";
                     btnCancelar.dataset.cancelarReserva = String(r.id);
                     btnCancelar.dataset.tituloReserva = titulo;
+                    btnCancelar.dataset.reservaPagada = String(pagado > 0);
+                    btnCancelar.disabled = estadoPago === "EN_PROCESO";
+                    if (btnCancelar.disabled) btnCancelar.title = "Espera el resultado del pago en verificación.";
                     btnCancelar.textContent = "Cancelar reserva";
                     acciones.append(btnCancelar);
                 }
@@ -567,7 +636,9 @@
             motivo = error?.message || "No se pudo completar el envío.";
         }
 
-        const resumenRegistradas = registradas.length ? `Solicitudes registradas: ${registradas.join(", ")}.` : "";
+        const resumenRegistradas = registradas.length
+            ? `Solicitudes registradas: ${registradas.join(", ")}. Págalas en línea desde Mis reservas para confirmarlas al instante.`
+            : "";
         const pendientes = carrito.filter((item) => !guardadaSinRetirar || !mismaSeleccion(item, guardadaSinRetirar));
         const restantes = pendientes.length ? `En el carrito: ${pendientes.map((item) => item.nombre).join(", ")}.` : "";
         estado.textContent = [resumenRegistradas, motivo, restantes].filter(Boolean).join(" ");
@@ -623,6 +694,8 @@
         if (evento.target.closest("#solicitarReserva")) solicitarReservaEnApi();
         const cancelar = evento.target.closest("[data-cancelar-reserva]");
         if (cancelar) cancelarReservaPropia(cancelar);
+        const pagar = evento.target.closest("[data-pagar-reserva]");
+        if (pagar) pagarReserva(pagar);
     });
     document.addEventListener("change", (evento) => {
         if (evento.target.matches(".campo-viaje-fecha")) cambiarItem(evento.target, "fecha");

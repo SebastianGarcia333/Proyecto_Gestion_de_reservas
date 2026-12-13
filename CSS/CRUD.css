@@ -72,7 +72,7 @@
     top: 90px;
 }
 
-.tarjeta-destino h2 {
+.tarjeta-destino h3 {
     font-size: 1.6rem;
     padding-bottom: 0.75rem;
     border-bottom: 2px solid var(--naranja);
@@ -697,35 +697,39 @@
     background: var(--azul-petroleo) center / cover no-repeat;
 }
 
-/* Sección de gestión de reservas de clientes */
-.admin-reservas,
-.admin-contacto {
-    padding-top: 0;
+/* Paneles de cada pestaña: destinos, reservas y mensajes */
+.admin-panel {
+    padding-top: 2.75rem;
+    padding-bottom: 5rem;
 }
 
-.admin-reservas .envoltura,
-.admin-contacto .envoltura {
+.admin-panel[hidden] {
+    display: none;
+}
+
+.admin-panel:focus {
+    outline: none;
+}
+
+.admin-panel > .envoltura {
     display: grid;
     gap: 1.25rem;
 }
 
-.admin-reservas-encabezado,
-.admin-contacto-encabezado {
+.admin-panel-encabezado {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: 0.5rem 1.5rem;
-    padding-top: 2rem;
-    border-top: 1px solid rgba(18, 33, 46, 0.14);
+    gap: 0.75rem 1.5rem;
 }
 
-.admin-reservas-encabezado h2,
-.admin-contacto-encabezado h2 {
+.admin-panel-encabezado h2 {
     margin: 0 0 0.25rem;
     font-size: clamp(1.6rem, 3vw, 2.1rem);
 }
 
+.admin-panel-resumen,
 .admin-reservas-resumen,
 .admin-contacto-estado {
     margin: 0;
@@ -733,14 +737,28 @@
     font-size: 0.9rem;
 }
 
-.admin-reservas-aviso {
+.admin-panel-resumen:empty {
+    display: none;
+}
+
+.admin-panel-aviso,
+.admin-reservas-aviso,
+.admin-contacto-aviso {
     margin: 0;
     font-size: 0.88rem;
     font-weight: 500;
     color: #0f5d56;
 }
 
-.admin-reservas-aviso[data-error="true"] {
+.admin-panel-aviso:empty,
+.admin-reservas-aviso:empty,
+.admin-contacto-aviso:empty {
+    display: none;
+}
+
+.admin-panel-aviso[data-error="true"],
+.admin-reservas-aviso[data-error="true"],
+.admin-contacto-aviso[data-error="true"] {
     color: var(--error);
 }
 
@@ -779,7 +797,6 @@
 
 .mensaje-contacto {
     padding: 1.1rem;
-    border: 1px solid var(--linea);
     border-radius: 12px;
     background: var(--blanco);
     overflow-wrap: anywhere;
@@ -790,9 +807,217 @@
     font-size: 1.16rem;
 }
 
+.mensaje-contacto-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+}
+
+.mensaje-contacto-cabecera p {
+    margin: 0;
+}
+
+.mensaje-contacto-fecha {
+    color: var(--texto-suave);
+    font-size: 0.82rem;
+    white-space: nowrap;
+}
+
 .mensaje-contacto-cuerpo {
     margin: 0.7rem 0 0;
     white-space: pre-wrap;
+}
+
+.mensaje-contacto-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem 0.75rem;
+    margin-top: 0.9rem;
+}
+
+.mensaje-contacto-pregunta {
+    margin: 0 auto 0 0;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--error);
+}
+
+.mensaje-contacto-acciones button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 40px;
+    padding: 0.4rem 0.85rem;
+    border: 0;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.mensaje-contacto-acciones svg {
+    width: 16px;
+    height: 16px;
+}
+
+.boton-eliminar-mensaje {
+    background: rgba(155, 44, 31, 0.08);
+    color: var(--error);
+}
+
+.boton-eliminar-mensaje:is(:hover, :focus-visible),
+.boton-confirmar-eliminar-mensaje {
+    background: var(--error);
+    color: var(--blanco);
+}
+
+.boton-confirmar-eliminar-mensaje:is(:hover, :focus-visible) {
+    background: #7d2318;
+}
+
+.boton-cancelar-eliminar-mensaje {
+    background: rgba(18, 33, 46, 0.06);
+    color: var(--azul-oscuro);
+}
+
+.boton-cancelar-eliminar-mensaje:is(:hover, :focus-visible) {
+    background: rgba(18, 33, 46, 0.14);
+}
+
+.mensaje-contacto-acciones button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+/* Pestañas del panel administrador (pegadas al borde inferior de la cabecera) */
+.admin-cabecera-con-pestanas .envoltura:first-child {
+    padding-bottom: 1.75rem;
+}
+
+.admin-cabecera-con-pestanas .envoltura:last-child {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.admin-pestanas {
+    display: flex;
+    gap: 0.35rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.admin-pestanas::-webkit-scrollbar {
+    display: none;
+}
+
+.admin-pestana {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    padding: 0.7rem 1.2rem;
+    border: 0;
+    border-radius: 12px 12px 0 0;
+    background: rgba(236, 231, 220, 0.08);
+    color: rgba(236, 231, 220, 0.82);
+    font-size: 0.95rem;
+    font-weight: 600;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.admin-pestana svg {
+    width: 18px;
+    height: 18px;
+}
+
+.admin-pestana:hover {
+    background: rgba(236, 231, 220, 0.16);
+    color: var(--blanco);
+}
+
+.admin-pestana:focus-visible {
+    outline: 3px solid var(--naranja);
+    outline-offset: -3px;
+}
+
+.admin-pestana[aria-selected="true"] {
+    background: var(--beige);
+    color: var(--azul-oscuro);
+}
+
+.pestana-contador {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.45rem;
+    height: 1.45rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: rgba(236, 231, 220, 0.2);
+    color: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.pestana-contador[hidden] {
+    display: none;
+}
+
+.admin-pestana[aria-selected="true"] .pestana-contador {
+    background: rgba(18, 33, 46, 0.1);
+}
+
+.pestana-contador-alerta,
+.admin-pestana[aria-selected="true"] .pestana-contador-alerta {
+    background: var(--naranja);
+    color: var(--azul-oscuro);
+}
+
+@media (max-width: 560px) {
+    .admin-panel {
+        padding-top: 2rem;
+    }
+
+    .admin-pestanas {
+        gap: 0.25rem;
+    }
+
+    .admin-pestana {
+        flex: 1 1 0;
+        min-width: 0;
+        justify-content: center;
+        gap: 0.35rem;
+        padding: 0.65rem 0.4rem;
+        font-size: 0.86rem;
+    }
+
+    .admin-pestana svg {
+        display: none;
+    }
+}
+
+@media (max-width: 359px) {
+    .admin-pestana {
+        gap: 0.25rem;
+        padding-inline: 0.25rem;
+        font-size: 0.8rem;
+    }
+
+    .pestana-contador {
+        min-width: 1.25rem;
+        height: 1.25rem;
+        padding: 0 0.3rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-pestana {
+        transition: none;
+    }
 }
 
 .estado-badge {
@@ -869,5 +1094,123 @@
 
     .tabla-reservas-admin tbody td {
         grid-area: auto !important;
+    }
+}
+
+/* Estado de la reserva y de su pago en línea, apilados en la misma celda. */
+.celda-estado-pago {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+}
+
+.detalle-pago {
+    color: var(--texto-suave);
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.pago-aprobado {
+    background-color: rgba(15, 118, 110, 0.14);
+    color: #0f5d56;
+}
+
+.pago-en-proceso {
+    background-color: rgba(234, 153, 64, 0.18);
+    color: #8f4f08;
+}
+
+.pago-rechazado {
+    background-color: rgba(180, 35, 24, 0.12);
+    color: #9b1c1c;
+}
+
+.pago-reembolsado {
+    background-color: rgba(18, 33, 46, 0.08);
+    color: var(--azul-oscuro);
+}
+
+.pago-sin-pago {
+    background-color: rgba(18, 33, 46, 0.06);
+    color: var(--texto-suave);
+}
+
+/* Altura fija de los contenedores del panel (escritorio).
+   Cada pestaña ocupa la misma altura y su contenido se desplaza por dentro:
+   el formulario y la tabla de Destinos, la tabla de Reservas y la lista de Mensajes.
+   En tablet y celular se mantiene el flujo normal de la página. */
+@media (min-width: 992px) {
+    .admin-panel {
+        --alto-panel: clamp(480px, calc(100dvh - 9rem), 780px);
+        --relleno-formulario: 1.75rem;
+    }
+
+    /* Destinos: formulario y lista con la misma altura */
+    .admin-grid {
+        align-items: stretch;
+    }
+
+    .tarjeta-destino {
+        position: static;
+        align-content: start;
+        height: var(--alto-panel);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: var(--relleno-formulario) var(--relleno-formulario) 0;
+        scrollbar-width: thin;
+    }
+
+    /* «Guardar» siempre a la vista aunque el formulario tenga desplazamiento */
+    .tarjeta-destino .acciones-form {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+        margin: 0 calc(-1 * var(--relleno-formulario));
+        padding: 0.9rem var(--relleno-formulario) var(--relleno-formulario);
+        background-color: #f6f4ef;
+        box-shadow: 0 -12px 18px -14px rgba(18, 33, 46, 0.35);
+    }
+
+    .lista-destinos {
+        display: flex;
+        flex-direction: column;
+        height: var(--alto-panel);
+    }
+
+    .lista-destinos .tabla-envoltura {
+        flex: 1;
+        min-height: 0;
+    }
+
+    /* Reservas: filtros y tabla suman la misma altura que la lista de Destinos */
+    .admin-reservas .tabla-envoltura {
+        height: calc(var(--alto-panel) - 44px - 1.25rem);
+    }
+
+    /* position: relative hace que los textos ocultos de los botones (position: absolute)
+       queden dentro del desplazamiento de la tabla y no alarguen la página. */
+    .admin-panel .tabla-envoltura {
+        position: relative;
+        overflow: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+    }
+
+    /* El encabezado de cada tabla queda fijo al desplazar las filas */
+    .admin-panel .tabla-destinos thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+
+    /* Mensajes: la lista se desplaza por dentro a partir de la misma altura */
+    .lista-contacto {
+        max-height: var(--alto-panel);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-right: 0.35rem;
+        scrollbar-width: thin;
     }
 }

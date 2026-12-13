@@ -23,3 +23,7 @@ La configuración de la API vive en `JS/config.js` (usa `http://localhost:8080` 
 - **Panel Administrador CRUD (`JS/crud.js`, `HTML/CRUD.html`):** `GET`, `POST`, `PUT` y `DELETE` sobre `/api/destinos` y `/api/paquetes`; gestión de reservas con `GET /api/reservas/todas`, `PATCH /api/reservas/{id}/confirmar` y `PATCH /api/reservas/{id}/cancelar` (requiere rol `Administrador`)
 - **Reservas de clientes (`JS/carrito.js`, `HTML/reservas.html`):** `POST /api/reservas`, `GET /api/reservas` y `PATCH /api/reservas/{id}/cancelar` (con devolución automática de cupos)
 - **Contacto (`HTML/contactenos.html`):** `POST /api/contacto`
+- **Pasarela de pago simulada (`JS/pago.js`, `HTML/pago.html`):** `POST /api/reservas/{id}/checkout`, `GET /api/pagos/{referencia}`, `POST /api/pagos/{referencia}/procesar` y `GET /api/pagos/bancos-pse`
+
+## Pasarela de pago (simulada)
+Desde **Mis reservas** el cliente pulsa **Pagar ahora**, paga con tarjeta, PSE o Nequi en `HTML/pago.html` y recibe un comprobante. Cuando el pago se aprueba, la reserva queda **Confirmada**; si el cliente la cancela después, el pago se marca como **Reembolsado**. Es una pasarela de demostración: no se conecta con bancos ni cobra dinero.
