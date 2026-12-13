@@ -88,8 +88,22 @@
     }
 
     // Las fotos subidas viven en la API, que tiene un dominio distinto al del sitio.
-    function urlImagenDestino(ruta) {
-        return ruta?.startsWith("/api/destinos/") ? window.API_URL + ruta : ruta;
+    // Las fotos de Unsplash se piden al ancho en que se muestran (el original pesa hasta 10 MB
+    // y mide más de 6000 px). «ancho» va en píxeles CSS; se pide el doble para pantallas retina.
+    function urlImagenDestino(ruta, ancho) {
+        if (!ruta) return ruta;
+        if (ruta.startsWith("/api/destinos/")) return window.API_URL + ruta;
+        if (!ancho) return ruta;
+        try {
+            const url = new URL(ruta);
+            if (url.hostname !== "images.unsplash.com") return ruta;
+            url.searchParams.set("w", String(Math.round(ancho * 2)));
+            url.searchParams.set("q", "70");
+            url.searchParams.set("auto", "format");
+            return url.toString();
+        } catch {
+            return ruta;
+        }
     }
 
     // Lee el prefijo estructurado "Categoria · descripcion" del destino en base de datos.
@@ -117,6 +131,17 @@
         if (normalizado === "CONFIRMADA") return { texto: "Confirmada", clase: "estado-confirmada" };
         if (normalizado === "CANCELADA") return { texto: "Cancelada", clase: "estado-cancelada" };
         return { texto: "Pendiente", clase: "estado-pendiente" };
+    }
+
+    // Estado del pago en línea de una reserva (ver ResumenPago en el backend).
+    function etiquetaEstadoPago(estadoPago) {
+        switch (String(estadoPago || "SIN_PAGO").toUpperCase()) {
+            case "APROBADO": return { texto: "Pagada", clase: "pago-aprobado" };
+            case "EN_PROCESO": return { texto: "Pago en verificación", clase: "pago-en-proceso" };
+            case "RECHAZADO": return { texto: "Pago rechazado", clase: "pago-rechazado" };
+            case "REEMBOLSADO": return { texto: "Reembolsada", clase: "pago-reembolsado" };
+            default: return { texto: "Sin pagar", clase: "pago-sin-pago" };
+        }
     }
 
     function leerCacheCatalogo() {
@@ -248,6 +273,7 @@
     window.extraerCategoria = extraerCategoria;
     window.formatearFechaHumana = formatearFechaHumana;
     window.etiquetaEstadoReserva = etiquetaEstadoReserva;
+    window.etiquetaEstadoPago = etiquetaEstadoPago;
     window.leerCacheCatalogo = leerCacheCatalogo;
     window.invalidarCacheCatalogo = invalidarCacheCatalogo;
     window.cargarCatalogoApi = cargarCatalogoApi;

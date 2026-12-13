@@ -81,161 +81,194 @@
     </section>
 
     <main id="panelAdmin" hidden>
-        <section class="admin-cabecera">
+        <section class="admin-cabecera admin-cabecera-con-pestanas">
             <div class="envoltura">
-                <h1>Gestor de destinos y paquetes</h1>
-                <p class="admin-resumen" id="resumen" aria-live="polite"></p>
-                <p class="admin-aviso" id="mensajeGuardado" role="status">Conectando con la base de datos...</p>
+                <h1>Panel administrador</h1>
+                <p class="admin-resumen">Gestiona el catálogo, las reservas de los clientes y los mensajes de contacto.</p>
+            </div>
+
+            <!-- Pestañas del panel: cada una muestra una sección -->
+            <div class="envoltura">
+                <div class="admin-pestanas" role="tablist" aria-label="Secciones del panel">
+                    <button type="button" class="admin-pestana" role="tab" id="pestanaDestinos"
+                        aria-controls="panelDestinos" aria-selected="true" data-pestana="destinos">
+                        <i data-lucide="map-pinned" aria-hidden="true"></i>
+                        <span>Destinos</span>
+                    </button>
+                    <button type="button" class="admin-pestana" role="tab" id="pestanaReservas"
+                        aria-controls="panelReservas" aria-selected="false" tabindex="-1" data-pestana="reservas">
+                        <i data-lucide="calendar-check" aria-hidden="true"></i>
+                        <span>Reservas</span>
+                        <span class="pestana-contador pestana-contador-alerta" id="contadorReservas" hidden></span>
+                    </button>
+                    <button type="button" class="admin-pestana" role="tab" id="pestanaMensajes"
+                        aria-controls="panelMensajes" aria-selected="false" tabindex="-1" data-pestana="mensajes">
+                        <i data-lucide="mail" aria-hidden="true"></i>
+                        <span>Mensajes</span>
+                        <span class="pestana-contador" id="contadorMensajes" hidden></span>
+                    </button>
+                </div>
             </div>
         </section>
 
-        <section class="seccion admin">
-            <div class="envoltura admin-grid">
-
-                <!-- Formulario para crear y actualizar en la API -->
-                <form class="tarjeta-destino" id="formDestino" novalidate>
-                    <h2 id="tituloForm">Nuevo destino y paquete</h2>
-                    <input type="hidden" id="idEditando">
-                    <input type="hidden" id="destinoIdEditando">
-
-                    <div class="formulario-input">
-                        <label for="nombre">Nombre del paquete</label>
-                        <input type="text" id="nombre" placeholder="Ej: Paraíso en San Andrés" aria-describedby="error-nombre">
-                        <span class="mensaje-error" id="error-nombre"></span>
+        <!-- Destinos y paquetes (GET, POST, PUT y DELETE sobre /api/paquetes y /api/destinos) -->
+        <section class="seccion admin admin-panel" id="panelDestinos" role="tabpanel" aria-labelledby="pestanaDestinos" tabindex="-1">
+            <div class="envoltura">
+                <div class="admin-panel-encabezado">
+                    <div>
+                        <h2>Destinos y paquetes</h2>
+                        <p class="admin-panel-resumen" id="resumen" aria-live="polite"></p>
                     </div>
+                    <p class="admin-panel-aviso" id="mensajeGuardado" role="status">Conectando con la base de datos...</p>
+                </div>
 
-                    <div class="campos">
+                <div class="admin-grid">
+
+                    <!-- Formulario para crear y actualizar en la API -->
+                    <form class="tarjeta-destino" id="formDestino" novalidate>
+                        <h3 id="tituloForm">Nuevo destino y paquete</h3>
+                        <input type="hidden" id="idEditando">
+                        <input type="hidden" id="destinoIdEditando">
+
                         <div class="formulario-input">
-                            <label for="ciudad">Ciudad</label>
-                            <input type="text" id="ciudad" placeholder="Ej: Cartagena" aria-describedby="error-ciudad">
-                            <span class="mensaje-error" id="error-ciudad"></span>
+                            <label for="nombre">Nombre del paquete</label>
+                            <input type="text" id="nombre" placeholder="Ej: Paraíso en San Andrés" aria-describedby="error-nombre">
+                            <span class="mensaje-error" id="error-nombre"></span>
+                        </div>
+
+                        <div class="campos">
+                            <div class="formulario-input">
+                                <label for="ciudad">Ciudad</label>
+                                <input type="text" id="ciudad" placeholder="Ej: Cartagena" aria-describedby="error-ciudad">
+                                <span class="mensaje-error" id="error-ciudad"></span>
+                            </div>
+
+                            <div class="formulario-input">
+                                <label for="pais">País</label>
+                                <input type="text" id="pais" value="Colombia" placeholder="Ej: Colombia" aria-describedby="error-pais">
+                                <span class="mensaje-error" id="error-pais"></span>
+                            </div>
+                        </div>
+
+                        <div class="campos">
+                            <div class="formulario-input">
+                                <label for="categoria">Categoría</label>
+                                <select id="categoria" aria-describedby="error-categoria">
+                                    <option value="">Elige una</option>
+                                    <option>Playa</option>
+                                    <option>Ciudad</option>
+                                    <option>Montaña</option>
+                                    <option>Naturaleza</option>
+                                    <option>Cultura</option>
+                                </select>
+                                <span class="mensaje-error" id="error-categoria"></span>
+                            </div>
+
+                            <div class="formulario-input">
+                                <label for="duracion">Duración (días)</label>
+                                <input type="number" id="duracion" min="1" placeholder="Ej: 5"
+                                    aria-describedby="error-duracion">
+                                <span class="mensaje-error" id="error-duracion"></span>
+                            </div>
+                        </div>
+
+                        <div class="campos">
+                            <div class="formulario-input">
+                                <label for="precio">Precio por persona (COP)</label>
+                                <input type="number" id="precio" min="1" step="1000" placeholder="Ej: 950000"
+                                    aria-describedby="error-precio">
+                                <span class="mensaje-error" id="error-precio"></span>
+                            </div>
+
+                            <div class="formulario-input">
+                                <label for="cupos">Cupos disponibles</label>
+                                <input type="number" id="cupos" min="0" value="15" placeholder="Ej: 15"
+                                    aria-describedby="error-cupos">
+                                <span class="mensaje-error" id="error-cupos"></span>
+                            </div>
                         </div>
 
                         <div class="formulario-input">
-                            <label for="pais">País</label>
-                            <input type="text" id="pais" value="Colombia" placeholder="Ej: Colombia" aria-describedby="error-pais">
-                            <span class="mensaje-error" id="error-pais"></span>
+                            <label for="descripcion">Descripción breve</label>
+                            <textarea id="descripcion" rows="3" placeholder="Qué hace especial a este destino"
+                                aria-describedby="error-descripcion"></textarea>
+                            <span class="mensaje-error" id="error-descripcion"></span>
                         </div>
-                    </div>
 
-                    <div class="campos">
-                        <div class="formulario-input">
-                            <label for="categoria">Categoría</label>
-                            <select id="categoria" aria-describedby="error-categoria">
-                                <option value="">Elige una</option>
+                        <fieldset class="formulario-input campo-imagen">
+                            <legend>Imagen del destino <span>(opcional)</span></legend>
+                            <div class="subida">
+                                <div class="subida-vista" aria-hidden="true">
+                                    <i data-lucide="image"></i>
+                                    <img id="vistaImagen" alt="" hidden>
+                                </div>
+                                <div class="subida-controles">
+                                    <input type="url" id="imagenUrl" aria-label="URL de imagen" placeholder="Pega una URL de imagen"
+                                        aria-describedby="ayuda-imagen error-imagen">
+                                    <span class="nombre-imagen" id="nombreImagen" role="status" hidden></span>
+                                    <input type="file" id="imagenArchivo" accept="image/jpeg,image/png,image/webp" hidden>
+                                    <div class="subida-acciones">
+                                        <button type="button" id="subirImagen" aria-describedby="ayuda-imagen error-imagen">
+                                            <i data-lucide="upload" aria-hidden="true"></i>
+                                            <span>Subir imagen</span>
+                                        </button>
+                                        <button type="button" id="quitarImagen" aria-label="Quitar imagen" title="Quitar imagen" hidden>
+                                            <i data-lucide="trash-2" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="ayuda-imagen" id="ayuda-imagen">Enlace público o archivo JPG, PNG o WebP de hasta 5 MB.</span>
+                            <span class="mensaje-error" id="error-imagen" role="alert"></span>
+                        </fieldset>
+
+                        <div class="acciones-form">
+                            <button type="submit" class="boton-principal" id="botonGuardar">Guardar destino</button>
+                            <button type="button" class="boton-texto" id="botonCancelar" hidden>Cancelar edición</button>
+                        </div>
+                    </form>
+
+                    <!-- Lista -->
+                    <div class="lista-destinos">
+                        <div class="barra-filtros">
+                            <label class="visually-hidden" for="buscar">Buscar por nombre o ID</label>
+                            <input type="search" id="buscar" placeholder="Buscar por nombre o ID">
+                            <label class="visually-hidden" for="filtroCategoria">Filtrar por categoría</label>
+                            <select id="filtroCategoria">
+                                <option value="">Todas las categorías</option>
                                 <option>Playa</option>
                                 <option>Ciudad</option>
                                 <option>Montaña</option>
                                 <option>Naturaleza</option>
                                 <option>Cultura</option>
                             </select>
-                            <span class="mensaje-error" id="error-categoria"></span>
                         </div>
 
-                        <div class="formulario-input">
-                            <label for="duracion">Duración (días)</label>
-                            <input type="number" id="duracion" min="1" placeholder="Ej: 5"
-                                aria-describedby="error-duracion">
-                            <span class="mensaje-error" id="error-duracion"></span>
+                        <div class="tabla-envoltura">
+                            <table class="tabla-destinos">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">ID</th>
+                                        <th scope="col">Destino</th>
+                                        <th scope="col">Precio base</th>
+                                        <th scope="col">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cuerpoTabla"></tbody>
+                            </table>
                         </div>
+                        <p class="vacio" id="vacio" hidden>No hay destinos que coincidan. Cambia el filtro o agrega uno
+                            nuevo desde el formulario.</p>
                     </div>
 
-                    <div class="campos">
-                        <div class="formulario-input">
-                            <label for="precio">Precio por persona (COP)</label>
-                            <input type="number" id="precio" min="1" step="1000" placeholder="Ej: 950000"
-                                aria-describedby="error-precio">
-                            <span class="mensaje-error" id="error-precio"></span>
-                        </div>
-
-                        <div class="formulario-input">
-                            <label for="cupos">Cupos disponibles</label>
-                            <input type="number" id="cupos" min="0" value="15" placeholder="Ej: 15"
-                                aria-describedby="error-cupos">
-                            <span class="mensaje-error" id="error-cupos"></span>
-                        </div>
-                    </div>
-
-                    <div class="formulario-input">
-                        <label for="descripcion">Descripción breve</label>
-                        <textarea id="descripcion" rows="3" placeholder="Qué hace especial a este destino"
-                            aria-describedby="error-descripcion"></textarea>
-                        <span class="mensaje-error" id="error-descripcion"></span>
-                    </div>
-
-                    <fieldset class="formulario-input campo-imagen">
-                        <legend>Imagen del destino <span>(opcional)</span></legend>
-                        <div class="subida">
-                            <div class="subida-vista" aria-hidden="true">
-                                <i data-lucide="image"></i>
-                                <img id="vistaImagen" alt="" hidden>
-                            </div>
-                            <div class="subida-controles">
-                                <input type="url" id="imagenUrl" aria-label="URL de imagen" placeholder="Pega una URL de imagen"
-                                    aria-describedby="ayuda-imagen error-imagen">
-                                <span class="nombre-imagen" id="nombreImagen" role="status" hidden></span>
-                                <input type="file" id="imagenArchivo" accept="image/jpeg,image/png,image/webp" hidden>
-                                <div class="subida-acciones">
-                                    <button type="button" id="subirImagen" aria-describedby="ayuda-imagen error-imagen">
-                                        <i data-lucide="upload" aria-hidden="true"></i>
-                                        <span>Subir imagen</span>
-                                    </button>
-                                    <button type="button" id="quitarImagen" aria-label="Quitar imagen" title="Quitar imagen" hidden>
-                                        <i data-lucide="trash-2" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                        <span class="ayuda-imagen" id="ayuda-imagen">Enlace público o archivo JPG, PNG o WebP de hasta 5 MB.</span>
-                        <span class="mensaje-error" id="error-imagen" role="alert"></span>
-                    </fieldset>
-
-                    <div class="acciones-form">
-                        <button type="submit" class="boton-principal" id="botonGuardar">Guardar destino</button>
-                        <button type="button" class="boton-texto" id="botonCancelar" hidden>Cancelar edición</button>
-                    </div>
-                </form>
-
-                <!-- Lista -->
-                <div class="lista-destinos">
-                    <div class="barra-filtros">
-                        <label class="visually-hidden" for="buscar">Buscar por nombre o ID</label>
-                        <input type="search" id="buscar" placeholder="Buscar por nombre o ID">
-                        <label class="visually-hidden" for="filtroCategoria">Filtrar por categoría</label>
-                        <select id="filtroCategoria">
-                            <option value="">Todas las categorías</option>
-                            <option>Playa</option>
-                            <option>Ciudad</option>
-                            <option>Montaña</option>
-                            <option>Naturaleza</option>
-                            <option>Cultura</option>
-                        </select>
-                    </div>
-
-                    <div class="tabla-envoltura">
-                        <table class="tabla-destinos">
-                            <thead>
-                                <tr>
-                                    <th scope="col">ID</th>
-                                    <th scope="col">Destino</th>
-                                    <th scope="col">Precio base</th>
-                                    <th scope="col">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody id="cuerpoTabla"></tbody>
-                        </table>
-                    </div>
-                    <p class="vacio" id="vacio" hidden>No hay destinos que coincidan. Cambia el filtro o agrega uno
-                        nuevo desde el formulario.</p>
                 </div>
-
             </div>
         </section>
 
         <!-- Gestión de reservas de clientes (GET /api/reservas/todas, PATCH confirmar/cancelar) -->
-        <section class="seccion admin-reservas" id="seccionReservasAdmin" aria-labelledby="tituloReservasAdmin">
+        <section class="seccion admin-reservas admin-panel" id="panelReservas" role="tabpanel" aria-labelledby="pestanaReservas" tabindex="-1" hidden>
             <div class="envoltura">
-                <div class="admin-reservas-encabezado">
+                <div class="admin-reservas-encabezado admin-panel-encabezado">
                     <div>
                         <h2 id="tituloReservasAdmin">Reservas de clientes</h2>
                         <p class="admin-reservas-resumen" id="resumenReservasAdmin" aria-live="polite"></p>
@@ -262,7 +295,7 @@
                                 <th scope="col">ID</th>
                                 <th scope="col">Cliente y paquete</th>
                                 <th scope="col">Total</th>
-                                <th scope="col">Estado</th>
+                                <th scope="col">Estado y pago</th>
                                 <th scope="col">Acciones</th>
                             </tr>
                         </thead>
@@ -272,13 +305,18 @@
                 <p class="vacio" id="vacioReservasAdmin" hidden>No hay reservas que coincidan con el filtro.</p>
             </div>
         </section>
-        <section class="seccion admin-contacto" aria-labelledby="tituloMensajesContacto">
+
+        <!-- Mensajes de contacto (GET /api/contacto, DELETE /api/contacto/{id}) -->
+        <section class="seccion admin-contacto admin-panel" id="panelMensajes" role="tabpanel" aria-labelledby="pestanaMensajes" tabindex="-1" hidden>
             <div class="envoltura">
-                <div class="admin-contacto-encabezado">
-                    <h2 id="tituloMensajesContacto">Mensajes de contacto</h2>
+                <div class="admin-contacto-encabezado admin-panel-encabezado">
+                    <div>
+                        <h2 id="tituloMensajesContacto">Mensajes de contacto</h2>
+                        <p class="admin-contacto-estado" id="estadoMensajesContacto" role="status"></p>
+                    </div>
                     <button type="button" class="contacto-actualizar" id="actualizarMensajes">Actualizar mensajes</button>
                 </div>
-                <p class="admin-contacto-estado" id="estadoMensajesContacto" role="status"></p>
+                <p class="admin-contacto-aviso" id="avisoMensajesContacto" role="status"></p>
                 <ul class="lista-contacto" id="mensajesContacto"></ul>
             </div>
         </section>

@@ -405,9 +405,6 @@ svg.lucide {
     }
 }
 
-
-
-
 /* Botón de sesión del header */
 .cuenta-nav {
     position: relative;
@@ -568,12 +565,22 @@ svg.lucide {
     gap: 10px;
     width: min(340px, calc(100% - 2rem));
     padding: 9px 6px 9px 13px;
-    border: 1px solid #cbd9ce;
-    border-left: 4px solid #2c6956;
     border-radius: 8px;
     background: #fffefa;
     color: var(--azul-oscuro);
     box-shadow: 0 5px 22px rgba(18, 33, 46, .18);
+}
+.aviso-cuenta[hidden], .cuenta-nav [hidden] { display: none; }
+.aviso-visto {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #e1eee5;
+    color: #28634f;
+    font-size: 1.2rem;
+    font-weight: 700;
 }
 .aviso-detalle { margin: 0; font-size: .875rem; color: var(--texto-suave); }
 .cerrar-aviso { min-height: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--texto-suave); font-size: 1.4rem; }
